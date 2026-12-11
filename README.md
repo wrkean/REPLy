@@ -9,7 +9,7 @@ Course project: PHP application, Supabase (Postgres) database, in-browser code e
 - **Backend:** plain PHP 8.3+ (PDO, no framework)
 - **Database:** Supabase Postgres, connected directly over PDO (`pdo_pgsql`)
 - **Frontend:** PHP-rendered pages + Bootstrap 5
-- **Code runner:** in-browser sandbox (Web Worker for JavaScript, Pyodide for Python)
+- **Code runner:** in-browser sandbox for JavaScript (Web Worker), Python (Pyodide), C and PHP (WASM engines)
 - **Hosting:** Render free web service (Docker)
 
 ## Repo layout
