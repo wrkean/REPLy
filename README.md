@@ -22,7 +22,8 @@ Handoff REPLy.md   Original project brief
 
 ## Getting started
 
-Requires PHP 8.3+ with `pdo_pgsql`, Composer, Git, and Postgres (local or Supabase).
+The team develops on Windows (PowerShell). Requires PHP 8.3+ with `pdo_pgsql`,
+Composer, Git, and Postgres (local or Supabase).
 
 1. **Install dependencies**
 
@@ -32,8 +33,8 @@ Requires PHP 8.3+ with `pdo_pgsql`, Composer, Git, and Postgres (local or Supaba
 
 2. **Configure the environment**
 
-   ```sh
-   cp .env.example .env
+   ```powershell
+   Copy-Item .env.example .env
    ```
 
    Then edit `.env`:
@@ -47,14 +48,25 @@ Requires PHP 8.3+ with `pdo_pgsql`, Composer, Git, and Postgres (local or Supaba
    - **Supabase:** use the session-pooler URI and `APP_ENV=production`
      (a remote `DATABASE_URL` is refused in any other environment).
 
+   On Windows, enable the Postgres extensions in `php.ini`:
+
+   ```ini
+   extension=pdo_pgsql
+   extension=pgsql
+   ```
+
 3. **Create the database**
 
-   ```sh
+   ```powershell
    createdb reply_dev
    psql reply_dev -f sql/schema.sql
    ```
 
-   Against Supabase: `psql "$DATABASE_URL" -f sql/schema.sql`.
+   If `createdb`/`psql` are not found, add Postgres to your PATH, e.g.
+   `C:\Program Files\PostgreSQL\17\bin`. If `psql` asks for a password, set it
+   for the session first: `$env:PGPASSWORD="your-password"`.
+
+   Against Supabase: `psql "<your-connection-uri>" -f sql/schema.sql`.
 
 4. **Run the app**
 
@@ -66,11 +78,11 @@ Requires PHP 8.3+ with `pdo_pgsql`, Composer, Git, and Postgres (local or Supaba
 
 5. **Test database (optional)**
 
-   ```sh
+   ```powershell
    createdb reply_test
    psql reply_test -f sql/schema.sql
    # set TEST_DATABASE_URL in .env, then:
-   vendor/bin/phpunit
+   php vendor/bin/phpunit
    ```
 
 Use the connection from PHP:
@@ -96,6 +108,9 @@ git push -u origin feat/<your-module>
 Open a pull request and have another member review it. Don't push to `main`,
 and don't edit another member's module. See `AGENTS.md` and your guide in
 `docs/team/`.
+
+On Windows, run `git config --global core.autocrlf true` once to avoid
+line-ending churn.
 
 ## Docs
 
