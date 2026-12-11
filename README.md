@@ -43,3 +43,8 @@ Handoff REPLy.md   Original project brief
 ## Docs
 
 - [docs/SPEC.md](docs/SPEC.md) – scope, data model, and flows
+- [docs/team/README.md](docs/team/README.md) – team plan, ownership, timeline
+- [docs/team/01-auth-and-profiles.md](docs/team/01-auth-and-profiles.md) – Member 1
+- [docs/team/02-feed-and-social.md](docs/team/02-feed-and-social.md) – Member 2
+- [docs/team/03-runner-and-sandbox.md](docs/team/03-runner-and-sandbox.md) – Member 3
+- [docs/team/04-dms-and-deployment.md](docs/team/04-dms-and-deployment.md) – Member 4
