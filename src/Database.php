@@ -33,6 +33,20 @@ final class Database
         }
 
         $host = $parts['host'];
+
+        // Only APP_ENV=production may touch a remote database. Anything else
+        // (local, testing, ...) must point DATABASE_URL at local Postgres.
+        $appEnv = self::env('APP_ENV') ?? 'production';
+        $isLocalHost = in_array($host, ['localhost', '127.0.0.1', '::1', '[::1]'], true);
+
+        if ($appEnv !== 'production' && !$isLocalHost) {
+            throw new RuntimeException(sprintf(
+                'APP_ENV=%s refuses a remote DATABASE_URL (host: %s). Use local Postgres, or set APP_ENV=production to intentionally use Supabase.',
+                $appEnv,
+                $host
+            ));
+        }
+
         $port = $parts['port'] ?? 5432;
         $name = ltrim($parts['path'] ?? '/postgres', '/') ?: 'postgres';
         $user = urldecode($parts['user'] ?? 'postgres');

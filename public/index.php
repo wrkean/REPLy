@@ -18,7 +18,9 @@ use Reply\View;
 session_start([
     'cookie_httponly' => true,
     'cookie_samesite' => 'Lax',
-    'cookie_secure' => (($_SERVER['HTTPS'] ?? '') === 'on') || env('APP_ENV') === 'production',
+    // Secure only when the request really is HTTPS (directly or via a proxy).
+    'cookie_secure' => (($_SERVER['HTTPS'] ?? '') === 'on')
+        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https'),
 ]);
 
 /** Route table: method => path => handler. Member 1 owns this file. */

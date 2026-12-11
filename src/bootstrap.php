@@ -40,7 +40,15 @@ if (is_file($envFile)) {
 
 function env(string $key, ?string $default = null): ?string
 {
-    return $_ENV[$key] ?? $_SERVER[$key] ?? $default;
+    if (isset($_ENV[$key])) {
+        return $_ENV[$key];
+    }
+    if (isset($_SERVER[$key])) {
+        return $_SERVER[$key];
+    }
+    $value = getenv($key);
+
+    return $value === false ? $default : $value;
 }
 
 /** Escape user content for HTML output. Use for every value printed in a view. */
