@@ -20,25 +20,82 @@ docs/SPEC.md       Product spec and technical decisions
 Handoff REPLy.md   Original project brief
 ```
 
-## Setup
+## Getting started
 
-1. Copy the env template and fill in your Supabase connection string:
+Requires PHP 8.3+ with `pdo_pgsql`, Composer, Git, and Postgres (local or Supabase).
+
+1. **Install dependencies**
+
+   ```sh
+   composer install
+   ```
+
+2. **Configure the environment**
 
    ```sh
    cp .env.example .env
    ```
 
-   `DATABASE_URL` is the Postgres URI from Supabase (Project Settings → Database → Connection string).
+   Then edit `.env`:
 
-2. Use the connection from PHP:
+   - **Local Postgres:**
+     ```
+     APP_ENV=local
+     APP_URL=http://localhost:8080
+     DATABASE_URL=postgresql://YOUR_USER@localhost/reply_dev
+     ```
+   - **Supabase:** use the session-pooler URI and `APP_ENV=production`
+     (a remote `DATABASE_URL` is refused in any other environment).
 
-   ```php
-   require __DIR__ . '/src/Database.php';
+3. **Create the database**
 
-   $pdo = Reply\Database::connection();
+   ```sh
+   createdb reply_dev
+   psql reply_dev -f sql/schema.sql
    ```
 
+   Against Supabase: `psql "$DATABASE_URL" -f sql/schema.sql`.
+
+4. **Run the app**
+
+   ```sh
+   php -S localhost:8080 -t public public/index.php
+   ```
+
+   Open http://localhost:8080.
+
+5. **Test database (optional)**
+
+   ```sh
+   createdb reply_test
+   psql reply_test -f sql/schema.sql
+   # set TEST_DATABASE_URL in .env, then:
+   vendor/bin/phpunit
+   ```
+
+Use the connection from PHP:
+
+```php
+require __DIR__ . '/src/bootstrap.php';
+
+$pdo = Reply\Database::connection();
+```
+
 `.env` is git-ignored. Never commit real credentials.
+
+## Contributing
+
+```sh
+git checkout -b feat/<your-module>
+# ... edits ...
+git add -p
+git commit -m "..."
+git push -u origin feat/<your-module>
+```
+
+Open a pull request and have another member review it. Don't push to `main`,
+and don't edit another member's module. See `AGENTS.md` and your guide in
+`docs/team/`.
 
 ## Docs
 
