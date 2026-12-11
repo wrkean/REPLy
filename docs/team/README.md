@@ -4,7 +4,7 @@ Four people, one goal: the demo loop working flawlessly on a public deployment
 with several accounts.
 
 > Names are placeholders (`Member 1`–`Member 4`). Each person's guide is in
-> this folder. Tell me the real names and I'll personalize the docs.
+> this folder.
 
 ## Ownership
 

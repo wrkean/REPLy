@@ -1,7 +1,6 @@
 # AGENTS.md – REPLy
 
-Guidance for AI agents working in this repo. Read `docs/SPEC.md` and
-`Handoff REPLy.md` before changing anything.
+Guidance for AI agents working in this repo. Read `docs/SPEC.md` before changing anything.
 
 ## What this project is
 

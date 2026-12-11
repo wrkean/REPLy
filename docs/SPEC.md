@@ -1,6 +1,6 @@
 # REPLy – Spec
 
-Short spec for the project. Source brief: `Handoff REPLy.md`.
+Short spec for the project.
 
 ## Scope
 

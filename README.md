@@ -17,7 +17,6 @@ Course project: PHP application, Supabase (Postgres) database, in-browser code e
 ```
 src/Database.php   Supabase Postgres connection (PDO)
 docs/SPEC.md       Product spec and technical decisions
-Handoff REPLy.md   Original project brief
 ```
 
 ## Getting started
