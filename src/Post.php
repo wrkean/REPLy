@@ -12,7 +12,7 @@ final class Post
     /** Returns the new post id. */
     public static function createCode(string $userId, string $body, string $code, string $language): ?string
     {
-        // TODO: validate language (javascript|python), size cap, insert.
+        // TODO: validate language (javascript|python|c|php), size cap, insert.
         return null;
     }
 

@@ -16,8 +16,9 @@ loop working reliably with several accounts.
 - Supabase Postgres is the only database. Connect through
   `Reply\Database::connection()` in `src/Database.php` (reads `DATABASE_URL`).
 - Hosting target: Render free web service (Docker).
-- In-browser runner: sandboxed iframe, Web Worker for JavaScript, Pyodide for
-  Python. Limits: 5 s timeout, 16 KB output.
+- In-browser runner: sandboxed iframe with prebuilt WASM engines - Web Worker
+  for JavaScript, Pyodide for Python, Clang→WASM for C, php-wasm for PHP.
+  Limits: 5 s timeout, 16 KB output.
 
 ```
 src/         PHP classes (namespace Reply\)
@@ -35,13 +36,14 @@ docs/        Specs and decisions
 - Passwords use `password_hash()` / `password_verify()`.
 - Code runs only in the visitor's browser, on click, in an isolated sandbox
   with no network access. Never add server-side execution.
-- Snippets run in **JavaScript** and **Python** only. PHP is the app language,
-  not a runnable snippet language.
+- Snippets run in **JavaScript**, **Python**, **C**, and **PHP**. The app itself
+  is written in PHP, and PHP snippets also run in the browser sandbox.
 - Ask before expanding scope. In scope: auth, profiles, feed, runnable code
   posts, comments, reactions (👍 🔥 🐛 💡), follows, project posts, DMs with
   runnable snippets and Share output, delete own post.
 - Out of scope: live co-editing, server-side execution, email verification,
-  quotas, notifications, advanced search, groups, recommendations, uploads.
+  quotas, notifications, advanced search, groups, recommendations, uploads,
+  authoring WebAssembly/Rust engine code (prebuilt WASM engines are used).
 
 ## Conventions
 

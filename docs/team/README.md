@@ -12,7 +12,7 @@ with several accounts.
 | --- | --- | --- |
 | Member 1 | Foundation, Auth & Profiles | App skeleton, sessions, CSRF, register/login, profiles, settings |
 | Member 2 | Feed & Social | Posts, feed, comments, reactions, follows, tags, delete own post |
-| Member 3 | Runner & Sandbox | In-browser execution (JS + Python), timeout/stop, output capture, shared runner module |
+| Member 3 | Runner & Sandbox | In-browser execution (JS, Python, C, PHP), timeout/stop, output capture, shared runner module |
 | Member 4 | Messaging & Deployment | DMs with runnable snippets, Share output, Render deployment, demo prep |
 
 ## Shared rules
@@ -44,7 +44,7 @@ Reply\View::render(string $tpl, array $data = []): void
 ```js
 // Member 3 provides (assets/js/runner.js)
 Runner.run({
-  language: 'javascript' | 'python',
+  language: 'javascript' | 'python' | 'c' | 'php',
   code: string,
   output: HTMLElement,     // where plain-text output is appended
   onState: (state) => {}   // 'running' | 'done' | 'timedout' | 'stopped'
@@ -68,4 +68,4 @@ Work in this order so each step can be integrated as soon as it lands:
 3. B follows A, reacts 🔥, comments.
 4. B opens a DM with A, sends a runnable snippet.
 5. A presses **Run**, then **Share output**; both see the result.
-6. Show a Python snippet, a timeout + **Stop**, and 404/empty states.
+6. Show Python, C and PHP snippets, a timeout + **Stop**, and 404/empty states.

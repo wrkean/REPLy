@@ -28,7 +28,7 @@ button (do not write your own sandbox).
 
 - [ ] `Post::createCode($userId, $body, $code, $language)` and
       `Post::createProject($userId, $title, $description, $tags, $link)`.
-- [ ] Create-post form with a language select (`javascript` / `python`) and a
+- [ ] Create-post form with a language select (`javascript` / `python` / `c` / `php`) and a
       `<textarea>` for code. Enforce snippet size cap (agree with Member 3,
       e.g. 20 KB) server-side.
 - [ ] `Post::find($id)`, `Post::delete($id, $userId)` (owner only).

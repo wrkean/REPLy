@@ -53,7 +53,8 @@ final class Database
         $password = urldecode($parts['pass'] ?? '');
 
         parse_str($parts['query'] ?? '', $query);
-        $sslmode = $query['sslmode'] ?? 'require';
+        // Supabase requires SSL; a local Postgres usually doesn't have it.
+        $sslmode = $query['sslmode'] ?? ($isLocalHost ? 'prefer' : 'require');
 
         $dsn = sprintf('pgsql:host=%s;port=%d;dbname=%s;sslmode=%s', $host, $port, $name, $sslmode);
 

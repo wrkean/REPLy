@@ -7,8 +7,9 @@
  *   Runner.stop()
  *
  * THIS IS A SKELETON: it only echoes the code back. Replace the body with the
- * sandboxed iframe + Blob Web Worker (JavaScript) / Pyodide (Python)
- * implementation described in docs/team/03-runner-and-sandbox.md.
+ * sandboxed iframe + Blob Web Worker (JavaScript) / Pyodide (Python) /
+ * Clang→WASM (C) / php-wasm (PHP) implementation described in
+ * docs/team/03-runner-and-sandbox.md.
  */
 window.Runner = (() => {
     let current = null;

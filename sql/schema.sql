@@ -29,7 +29,7 @@ create table if not exists posts (
     kind        text not null default 'code' check (kind in ('code', 'project')),
     body        text not null default '',
     code        text,
-    language    text check (language in ('javascript', 'python')),
+    language    text check (language in ('javascript', 'python', 'c', 'php')),
     title       text,
     description text,
     tags        text[] not null default '{}',
@@ -105,7 +105,7 @@ create table if not exists messages (
     sender_id        uuid not null references users (id) on delete cascade,
     body             text not null default '',
     snippet_code     text,
-    snippet_language text check (snippet_language in ('javascript', 'python')),
+    snippet_language text check (snippet_language in ('javascript', 'python', 'c', 'php')),
     shared_output    text,
     created_at       timestamptz not null default now(),
     check (snippet_code is null or snippet_language is not null)

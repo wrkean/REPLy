@@ -8,6 +8,8 @@
                     <select class="form-select" id="language">
                         <option value="javascript">JavaScript</option>
                         <option value="python">Python</option>
+                        <option value="c">C</option>
+                        <option value="php">PHP</option>
                     </select>
                 </div>
                 <div class="mb-2">
