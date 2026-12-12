@@ -174,6 +174,7 @@ test('a run resolves with the collected output', async () => {
     assert.deepEqual(states, ['running', 'done']);
     assert.equal(frame.parentNode, null, 'iframe is removed');
     assert.match(frame.srcdoc, /wasm-unsafe-eval/, 'CSP allows WebAssembly');
+    assert.match(frame.srcdoc, /'unsafe-eval'/, 'CSP allows eval for syntax-error reporting');
     assert.equal(frame.attrs.sandbox, 'allow-scripts');
 });
 

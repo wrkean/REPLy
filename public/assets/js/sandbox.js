@@ -130,7 +130,7 @@
 
     // JavaScript: Blob Web Worker.
 
-    function workerSource(code) {
+    function workerSource() {
         return [
             "'use strict';",
             "var LIMIT = 16384;",
@@ -176,21 +176,30 @@
             "function reportError(error) { emit(format(error) + '\\n'); }",
             "self.addEventListener('error', function (event) { reportError(event.error || event.message); });",
             "self.addEventListener('unhandledrejection', function (event) { reportError(event.reason); });",
-            "(async function () {",
-            "  try {",
-            code,
-            "  } catch (error) {",
-            "    reportError(error);",
-            "  }",
-            "})().then(",
-            "  function () { postMessage({ reply: 'done' }); },",
-            "  function (error) { reportError(error); postMessage({ reply: 'done' }); }",
-            ");",
+            "self.onmessage = function (event) {",
+            "  var code = event.data && event.data.code;",
+            "  if (typeof code !== 'string') return;",
+            "  (async function () {",
+            "    try {",
+            "      await (0, eval)('(async function () {\\n' + code + '\\n})()');",
+            "    } catch (error) {",
+            "      if (error && error.name === 'SyntaxError') {",
+            "        var lineCount = code.split('\\n').length;",
+            "        var line = typeof error.lineNumber === 'number'",
+            "          ? ' (line ' + Math.min(Math.max(1, error.lineNumber - 1), lineCount) + ')'",
+            "          : '';",
+            "        emit('SyntaxError: ' + error.message + line + '\\n');",
+            "      } else {",
+            "        reportError(error);",
+            "      }",
+            "    }",
+            "  })().then(function () { postMessage({ reply: 'done' }); });",
+            "};",
         ].join('\n');
     }
 
     function runJavaScript(code) {
-        var worker = startWorker(workerSource(code));
+        var worker = startWorker(workerSource());
 
         post('started');
 
@@ -210,6 +219,8 @@
             post('done');
             event.preventDefault();
         };
+
+        worker.postMessage({ code: code });
     }
 
     // WASM engines: Python (Pyodide), C (clang-wasm), PHP (php-wasm).

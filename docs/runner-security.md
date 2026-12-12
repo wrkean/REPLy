@@ -9,7 +9,7 @@ cases we test before shipping.
 ```
 parent page (trusted app UI)
 └── <iframe sandbox="allow-scripts" srcdoc="...">      opaque origin
-    ├── CSP: default-src 'none'; script-src 'wasm-unsafe-eval' <origin> blob:;
+    ├── CSP: default-src 'none'; script-src 'wasm-unsafe-eval' 'unsafe-eval' <origin> blob:;
     │        worker-src blob:; connect-src <origin>
     └── Web Worker (one per run, all engines)
         ├── JavaScript: user code in the worker
@@ -70,6 +70,10 @@ during an infinite loop. Destroying the iframe terminates the worker.
   logged-in users, and `/runner` should require a session (Member 1's route).
   For local development only, the page also shows the button when
   `APP_ENV=local`, with a visible "login bypassed" badge.
+- `'unsafe-eval'` is allowed inside the sandbox iframe so the JavaScript runner
+  can evaluate user code and report real `SyntaxError` messages instead of the
+  opaque "Script error". The isolation boundary is the iframe's opaque origin
+  and blocked network, not the CSP; nothing evaluated there can reach the app.
 - Output is not persisted. "Share output" (DM) is the user explicitly posting
   the text, escaped like any other message content.
 

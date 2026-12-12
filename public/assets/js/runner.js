@@ -81,7 +81,7 @@ window.Runner = (function () {
         var origin = window.location.origin;
         var csp = [
             "default-src 'none'",
-            "script-src 'wasm-unsafe-eval' " + origin + " blob:",
+            "script-src 'wasm-unsafe-eval' 'unsafe-eval' " + origin + " blob:",
             "worker-src blob:",
             "connect-src " + origin,
             "style-src 'none'",

@@ -55,6 +55,10 @@ function boot() {
             worker = this;
         }
 
+        postMessage(data) {
+            this.received = data;
+        }
+
         terminate() {
             worker = null;
         }
@@ -102,14 +106,14 @@ function boot() {
         }
         await flush();
         if (worker) {
-            await runWorker(worker, nonce, messages);
+            await runWorker(worker, messages, code);
         }
     }
 
     return { messages, dispatch };
 }
 
-async function runWorker(worker, nonce, messages) {
+async function runWorker(worker, messages, code) {
     const context = vm.createContext({
         console: {
             log() {},
@@ -128,6 +132,7 @@ async function runWorker(worker, nonce, messages) {
     });
 
     vm.runInContext(worker.source, context, { filename: 'worker.js' });
+    context.self.onmessage({ data: worker.received ?? { code } });
     await flush();
     await flush();
 }
@@ -164,6 +169,15 @@ test('uncaught errors are reported and the run finishes', async () => {
 
     assert.match(output(messages), /boom/);
     assert.equal(messages.filter((m) => m.type === 'done').length, 1);
+});
+
+test('syntax errors report the real message, not "Script error"', async () => {
+    const { messages, dispatch } = await boot();
+    await dispatch({ language: 'javascript', code: 'function broken( {' });
+
+    const text = output(messages);
+    assert.match(text, /SyntaxError/);
+    assert.doesNotMatch(text, /^Script error$/m);
 });
 
 test('async code is awaited', async () => {
