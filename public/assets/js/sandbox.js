@@ -374,8 +374,8 @@
                 emit((event.detail || []).join(''));
             });
             return php.run(source).then(function (result) {
-                if (result !== undefined && result !== null && String(result) !== '') {
-                    emit(String(result));
+                if (typeof result === 'string' && result !== '') {
+                    emit(result);
                 }
             });
         }).then(function () {
