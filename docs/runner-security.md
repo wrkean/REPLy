@@ -66,6 +66,8 @@ instance.
   must be disabled in the vendored build; the sandbox CSP is the backstop.
 - Login is required to run: the Run button is rendered server-side only for
   logged-in users, and `/runner` should require a session (Member 1's route).
+  For local development only, the page also shows the button when
+  `APP_ENV=local`, with a visible "login bypassed" badge.
 - Output is not persisted. "Share output" (DM) is the user explicitly posting
   the text, escaped like any other message content.
 
