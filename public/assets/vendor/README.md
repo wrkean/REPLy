@@ -61,18 +61,21 @@ user C code cannot reach the network even if the engine's own JS does.
 
 ### `php-wasm/` – PHP
 
-Provide `php-web.mjs` (ES module) exporting `PhpWeb`:
+Install the prebuilt `php-wasm` web runtime (seanmorris/php-wasm, PHP 8.4):
 
-```js
-export class PhpWeb {
-  constructor(options) {}      // options.locateFile(file) -> URL
-  addEventListener(name, fn) {} // 'output' / 'error', event.detail = string[]
-  run(code) {}                 // returns a Promise
-}
+```sh
+npm pack php-wasm
+# copy these from the package into public/assets/vendor/php-wasm/:
+#   PhpWeb.mjs PhpWebBase.mjs PhpBase.mjs _Event.mjs fsOps.mjs
+#   OutputBuffer.mjs resolveDependencies.mjs webTransactions.mjs
+#   php8.4-web.mjs
+#   <the hash-named wasm file referenced by php8.4-web.mjs>
 ```
 
-This matches the `php-wasm` web build. `sandbox.js` imports it dynamically and
-streams its output.
+`sandbox.js` imports `PhpWeb.mjs`, constructs `new PhpWeb({ locateFile, ini })`
+and listens for its `output`/`error` events. `php8.4-web.mjs` fetches its wasm
+relative to its own URL, so keep the files together. The `ini` string disables
+URL wrappers and process/network functions before user code runs.
 
 ## Security notes
 

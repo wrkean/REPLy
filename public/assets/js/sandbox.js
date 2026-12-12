@@ -319,13 +319,15 @@
     function runPhp(code) {
         var base = ORIGIN + '/assets/vendor/php-wasm/';
         post('loading');
+        // Snippets are PHP code, not HTML templates: default to PHP mode.
+        var source = code.indexOf('<?') === -1 ? '<?php\n' + code : code;
         var ini = [
             'allow_url_fopen=0',
             'allow_url_include=0',
             'disable_functions=curl_exec,curl_multi_exec,fsockopen,pfsockopen,stream_socket_client,socket_create,shell_exec,exec,system,passthru,proc_open,popen',
         ].join('\n');
 
-        return import(base + 'php-web.mjs').catch(function () {
+        return import(base + 'PhpWeb.mjs').catch(function () {
             throw missingEngine('PHP (php-wasm)', 'public/assets/vendor/php-wasm/');
         }).then(function (module) {
             var PhpWeb = module.PhpWeb || (module.default && module.default.PhpWeb);
@@ -339,12 +341,12 @@
                 ini: ini,
             });
             php.addEventListener('output', function (event) {
-                emit((event.detail || []).join('\n') + '\n');
+                emit((event.detail || []).join(''));
             });
             php.addEventListener('error', function (event) {
-                emit((event.detail || []).join('\n') + '\n');
+                emit((event.detail || []).join(''));
             });
-            return php.run(code).then(function (result) {
+            return php.run(source).then(function (result) {
                 if (result !== undefined && result !== null && String(result) !== '') {
                     emit(String(result));
                 }
