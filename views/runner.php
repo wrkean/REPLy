@@ -3,6 +3,8 @@ $loggedIn = \Reply\Auth::user() !== null;
 $localBypass = !$loggedIn && env('APP_ENV') === 'local';
 $canRun = $loggedIn || $localBypass;
 ?>
+<link rel="stylesheet" href="/assets/vendor/codemirror/lib/codemirror.css">
+<link rel="stylesheet" href="/assets/vendor/codemirror/theme/material-darker.css">
 <div class="row g-3">
     <div class="col-lg-7">
         <div class="card">
@@ -22,11 +24,10 @@ $canRun = $loggedIn || $localBypass;
                 </div>
                 <div class="mb-2">
                     <label class="form-label" for="code">Code</label>
-                    <textarea class="form-control font-monospace" id="code" rows="10" spellcheck="false"
-                              maxlength="20480">console.log('hello from REPLy');</textarea>
+                    <textarea class="form-control font-monospace" id="code" rows="10" spellcheck="false">console.log('hello from REPLy');</textarea>
                     <div class="form-text d-flex justify-content-between">
                         <span id="size">0 B</span>
-                        <span>Max 20 KB</span>
+                        <span>Max 20 KB &middot; Ctrl+Enter to run</span>
                     </div>
                 </div>
                 <div class="d-flex gap-2 align-items-center">
@@ -59,10 +60,26 @@ $canRun = $loggedIn || $localBypass;
     </div>
 </div>
 
+<script src="/assets/vendor/codemirror/lib/codemirror.js"></script>
+<script src="/assets/vendor/codemirror/mode/xml/xml.js"></script>
+<script src="/assets/vendor/codemirror/mode/javascript/javascript.js"></script>
+<script src="/assets/vendor/codemirror/mode/css/css.js"></script>
+<script src="/assets/vendor/codemirror/mode/htmlmixed/htmlmixed.js"></script>
+<script src="/assets/vendor/codemirror/mode/clike/clike.js"></script>
+<script src="/assets/vendor/codemirror/mode/php/php.js"></script>
+<script src="/assets/vendor/codemirror/mode/python/python.js"></script>
+<script src="/assets/vendor/codemirror/addon/edit/matchbrackets.js"></script>
+<script src="/assets/vendor/codemirror/addon/edit/closebrackets.js"></script>
 <script src="/assets/js/runner.js"></script>
 <script>
     (() => {
         const MAX_SNIPPET_BYTES = 20 * 1024;
+        const MODES = {
+            javascript: 'javascript',
+            python: 'python',
+            php: 'php',
+            c: 'text/x-csrc',
+        };
         const SAMPLES = {
             javascript: "console.log('hello from REPLy');\nconsole.log([1, 2, 3].map((n) => n * 2));",
             python: "print('hello from REPLy')\nprint(sum(range(10)))",
@@ -71,7 +88,7 @@ $canRun = $loggedIn || $localBypass;
         };
 
         const output = document.getElementById('output');
-        const code = document.getElementById('code');
+        const textarea = document.getElementById('code');
         const size = document.getElementById('size');
         const language = document.getElementById('language');
         const state = document.getElementById('state');
@@ -79,10 +96,25 @@ $canRun = $loggedIn || $localBypass;
         const stopButton = document.getElementById('stop');
         const clearButton = document.getElementById('clear');
 
+        const editor = CodeMirror.fromTextArea(textarea, {
+            mode: MODES.javascript,
+            theme: 'material-darker',
+            lineNumbers: true,
+            matchBrackets: true,
+            autoCloseBrackets: true,
+            indentUnit: 4,
+            tabSize: 4,
+            extraKeys: {
+                'Ctrl-Enter': () => runButton?.click(),
+                'Cmd-Enter': () => runButton?.click(),
+            },
+        });
+        editor.setSize(null, 340);
+
         const byteLength = (text) => new TextEncoder().encode(text).length;
 
         const updateSize = () => {
-            const bytes = byteLength(code.value);
+            const bytes = byteLength(editor.getValue());
             size.textContent = `${bytes} B`;
             size.classList.toggle('text-danger', bytes > MAX_SNIPPET_BYTES);
         };
@@ -104,11 +136,13 @@ $canRun = $loggedIn || $localBypass;
         };
 
         language.addEventListener('change', () => {
-            code.value = SAMPLES[language.value] ?? '';
+            editor.setOption('mode', MODES[language.value] ?? MODES.javascript);
+            editor.setValue(SAMPLES[language.value] ?? '');
+            editor.focus();
             updateSize();
         });
 
-        code.addEventListener('input', updateSize);
+        editor.on('change', updateSize);
 
         clearButton?.addEventListener('click', () => {
             output.textContent = '';
@@ -117,7 +151,9 @@ $canRun = $loggedIn || $localBypass;
         runButton?.addEventListener('click', async () => {
             if (Runner.isRunning()) return;
 
-            if (byteLength(code.value) > MAX_SNIPPET_BYTES) {
+            const source = editor.getValue();
+
+            if (byteLength(source) > MAX_SNIPPET_BYTES) {
                 showError('Snippet is larger than 20 KB.');
                 return;
             }
@@ -131,7 +167,7 @@ $canRun = $loggedIn || $localBypass;
             try {
                 const result = await Runner.run({
                     language: language.value,
-                    code: code.value,
+                    code: source,
                     output,
                     onState: (next) => {
                         if (next === 'loading') {
