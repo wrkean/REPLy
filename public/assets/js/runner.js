@@ -34,9 +34,7 @@ window.Runner = (function () {
     var encoder = new TextEncoder();
     var active = null;
 
-    // ---------------------------------------------------------------------
     // Helpers
-    // ---------------------------------------------------------------------
 
     function utf8Length(text) {
         return encoder.encode(text).length;
@@ -103,9 +101,7 @@ window.Runner = (function () {
             + '</body></html>';
     }
 
-    // ---------------------------------------------------------------------
     // A single run
-    // ---------------------------------------------------------------------
 
     function Run(settings) {
         this.language = settings.language;
@@ -282,9 +278,7 @@ window.Runner = (function () {
         }
     };
 
-    // ---------------------------------------------------------------------
     // Public API
-    // ---------------------------------------------------------------------
 
     function run(options) {
         var settings = options || {};
