@@ -97,8 +97,17 @@ on the deployed site in Firefox and Chrome.
 
 ## Testing locally
 
+The JavaScript engine can be tested without any engine assets:
+
+```sh
+node tests/js/sandbox-js.test.mjs
+```
+
+For the full runner:
+
 1. Start the app: `php -S localhost:8080 -t public public/index.php`
 2. Install at least the Pyodide build under `public/assets/vendor/pyodide/`
    (see the vendor README).
-3. Open <http://localhost:8080/runner>, log in, and run each language.
+3. Open <http://localhost:8080/runner>, log in (the Run button is only
+   rendered for logged-in users), and run each language.
 4. For cases 3–8 the JavaScript engine is enough; no engine assets required.
