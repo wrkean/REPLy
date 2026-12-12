@@ -187,6 +187,16 @@ test('output is truncated at 16 KB with a single marker', async () => {
     assert.ok(text.startsWith('x'.repeat(100)));
 });
 
+test('the cap is measured in UTF-8 bytes, not characters', async () => {
+    const { messages, dispatch } = await boot();
+    await dispatch({ language: 'javascript', code: "console.log('€'.repeat(6000));" });
+
+    const text = output(messages);
+    const marker = '\n... [output truncated at 16 KB]';
+    assert.equal(text.split(marker).length - 1, 1);
+    assert.ok(new TextEncoder().encode(text).length <= 16 * 1024 + marker.length);
+});
+
 test('messages carry the run nonce', async () => {
     const { messages, dispatch } = await boot();
     await dispatch({ language: 'javascript', code: "console.log('x');", nonce: 'abc123' });
