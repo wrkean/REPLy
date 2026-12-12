@@ -17,6 +17,7 @@ if (PHP_SAPI === 'cli-server') {
                 'wasm' => 'application/wasm',
                 'json' => 'application/json',
                 'zip' => 'application/zip',
+                'css' => 'text/css; charset=utf-8',
                 'html' => 'text/html; charset=utf-8',
                 'ts' => 'text/plain; charset=utf-8',
             ];
