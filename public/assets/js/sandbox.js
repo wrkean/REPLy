@@ -454,10 +454,15 @@
 
     function runPhp(code) {
         var base = ORIGIN + '/assets/vendor/php-wasm/';
+        var ini = [
+            'allow_url_fopen=0',
+            'allow_url_include=0',
+            'disable_functions=curl_exec,curl_multi_exec,fsockopen,pfsockopen,stream_socket_client,socket_create,shell_exec,exec,system,passthru,proc_open,popen',
+        ].join('\n');
 
-        lockNetwork();
-
-        return import(base + 'php-web.mjs').then(function (module) {
+        return import(base + 'php-web.mjs').catch(function () {
+            throw missingEngine('PHP (php-wasm)', 'public/assets/vendor/php-wasm/');
+        }).then(function (module) {
             var PhpWeb = module.PhpWeb || (module.default && module.default.PhpWeb);
             if (typeof PhpWeb !== 'function') {
                 throw missingEngine('PHP (php-wasm)', 'public/assets/vendor/php-wasm/');
@@ -466,6 +471,7 @@
                 locateFile: function (file) {
                     return base + file;
                 },
+                ini: ini,
             });
             php.addEventListener('output', function (event) {
                 emit((event.detail || []).join('\n') + '\n');
