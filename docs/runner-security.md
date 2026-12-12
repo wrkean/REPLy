@@ -13,7 +13,7 @@ parent page (trusted app UI)
     │        worker-src blob:; connect-src <origin>
     ├── JavaScript: Blob Web Worker
     ├── Python: Pyodide (WASM)
-    ├── C: Clang/LLVM -> WASM + minimal WASI runtime
+    ├── C: Clang/LLVM -> WASM (@live-codes/clang-wasm)
     └── PHP: php-wasm
 ```
 
@@ -59,9 +59,9 @@ instance.
   would still be confined to the sandbox, but it could read the user's code
   (it already has it) and produce misleading output. Pin versions when
   vendoring.
-- The C runtime is a minimal WASI shim: no filesystem, no sockets, no process
-  spawning. Programs that need more than stdout/stderr/exit simply fail with
-  an error, which is acceptable.
+- The C engine is `@live-codes/clang-wasm`: Clang/LLD compiled to WASM plus a
+  WASI shim with no filesystem, socket or process imports. Programs that need
+  more than stdout/stderr/exit simply fail with an error, which is acceptable.
 - php-wasm is configured by its build. Network wrappers and process functions
   must be disabled in the vendored build; the sandbox CSP is the backstop.
 - Login is required to run: the Run button is rendered server-side only for

@@ -280,174 +280,35 @@
         });
     }
 
-    // C: Clang/LLVM -> WASM, then a minimal WASI runtime
-
-    function decode(bytes) {
-        return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
-    }
-
-    function createWasi(getMemory) {
-        var ERRNO_SUCCESS = 0;
-        var ERRNO_BADF = 8;
-        var ERRNO_NOSYS = 52;
-
-        function exitError(code) {
-            var error = new Error('Program exited with status ' + code);
-            error.exitCode = code;
-            return error;
-        }
-
-        return {
-            proc_exit: function (code) {
-                throw exitError(code);
-            },
-            fd_write: function (fd, iovs, iovsLen, nwritten) {
-                var memory = getMemory();
-                if (!memory) {
-                    return ERRNO_BADF;
-                }
-                var view = new DataView(memory.buffer);
-                var bytes = new Uint8Array(memory.buffer);
-                var written = 0;
-                var parts = [];
-                for (var index = 0; index < iovsLen; index++) {
-                    var pointer = view.getUint32(iovs + index * 8, true);
-                    var length = view.getUint32(iovs + index * 8 + 4, true);
-                    parts.push(decode(bytes.subarray(pointer, pointer + length)));
-                    written += length;
-                }
-                emit(parts.join(''));
-                view.setUint32(nwritten, written, true);
-                return ERRNO_SUCCESS;
-            },
-            fd_fdstat_get: function (fd, pointer) {
-                var memory = getMemory();
-                if (!memory) {
-                    return ERRNO_BADF;
-                }
-                var view = new DataView(memory.buffer);
-                // filetype 2 = character device; flags and rights stay zero.
-                view.setUint8(pointer, 2);
-                return ERRNO_SUCCESS;
-            },
-            fd_close: function () {
-                return ERRNO_SUCCESS;
-            },
-            fd_seek: function () {
-                return ERRNO_BADF;
-            },
-            fd_read: function () {
-                return ERRNO_BADF;
-            },
-            fd_fdstat_set_flags: function () {
-                return ERRNO_SUCCESS;
-            },
-            path_open: function () {
-                return ERRNO_BADF;
-            },
-            args_sizes_get: function (argc, argvBufSize) {
-                var memory = getMemory();
-                var view = new DataView(memory.buffer);
-                view.setUint32(argc, 1, true);
-                view.setUint32(argvBufSize, 5, true);
-                return ERRNO_SUCCESS;
-            },
-            args_get: function (argv, argvBuf) {
-                var memory = getMemory();
-                var view = new DataView(memory.buffer);
-                var bytes = new Uint8Array(memory.buffer);
-                view.setUint32(argv, argvBuf, true);
-                bytes.set([109, 97, 105, 110, 0], argvBuf); // "main\0"
-                return ERRNO_SUCCESS;
-            },
-            environ_sizes_get: function (count, size) {
-                var memory = getMemory();
-                var view = new DataView(memory.buffer);
-                view.setUint32(count, 0, true);
-                view.setUint32(size, 0, true);
-                return ERRNO_SUCCESS;
-            },
-            environ_get: function () {
-                return ERRNO_SUCCESS;
-            },
-            clock_time_get: function (clockId, precision, timePointer) {
-                var memory = getMemory();
-                var view = new DataView(memory.buffer);
-                var nanoseconds = BigInt(Date.now()) * 1000000n;
-                if (typeof view.setBigUint64 === 'function') {
-                    view.setBigUint64(timePointer, nanoseconds, true);
-                } else {
-                    view.setUint32(timePointer, Number(nanoseconds & 0xffffffffn), true);
-                    view.setUint32(timePointer + 4, Number(nanoseconds >> 32n), true);
-                }
-                return ERRNO_SUCCESS;
-            },
-            random_get: function (pointer, length) {
-                var memory = getMemory();
-                var bytes = new Uint8Array(memory.buffer, pointer, length);
-                window.crypto.getRandomValues(bytes);
-                return ERRNO_SUCCESS;
-            },
-            poll_oneoff: function () {
-                return ERRNO_NOSYS;
-            },
-            proc_raise: function () {
-                return ERRNO_SUCCESS;
-            },
-            sched_yield: function () {
-                return ERRNO_SUCCESS;
-            },
-        };
-    }
-
-    function runWasm(wasmBytes) {
-        var instance = null;
-        var wasi = createWasi(function () {
-            return instance ? instance.exports.memory : null;
-        });
-
-        return WebAssembly.instantiate(wasmBytes, {
-            wasi_snapshot_preview1: wasi,
-        }).then(function (result) {
-            instance = result.instance;
-            if (typeof instance.exports._start !== 'function') {
-                throw new Error('The compiled module is not a WASI command (missing _start).');
-            }
-            try {
-                instance.exports._start();
-            } catch (error) {
-                if (error && typeof error.exitCode === 'number') {
-                    if (error.exitCode !== 0) {
-                        emit('\n[process exited with status ' + error.exitCode + ']\n');
-                    }
-                    return;
-                }
-                throw error;
-            }
-        });
-    }
+    // C: Clang/LLVM -> WASM (prebuilt @live-codes/clang-wasm runtime)
 
     function runC(code) {
         post('loading');
-        var load = window.ReplyClang
+        var base = ORIGIN + '/assets/vendor/c/';
+        var load = window.clangWasm
             ? Promise.resolve()
-            : loadScript(ORIGIN + '/assets/vendor/c/reply-clang.js');
+            : loadScript(base + 'clang-wasm.global.js');
 
         return load.then(function () {
-            if (!window.ReplyClang || typeof window.ReplyClang.compile !== 'function') {
+            if (!window.clangWasm || typeof window.clangWasm.createCompiler !== 'function') {
                 throw missingEngine('C (Clang/LLVM)', 'public/assets/vendor/c/');
             }
+            return window.clangWasm.createCompiler('c', { baseUrl: base });
+        }).then(function (compiler) {
             post('started');
-            return window.ReplyClang.compile(code);
-        }).then(function (compiled) {
-            if (compiled.diagnostics) {
-                emit(compiled.diagnostics);
-            }
-            if (!compiled.wasm) {
-                return;
-            }
-            lockNetwork();
-            return runWasm(compiled.wasm);
+            return compiler.run(code).then(function (result) {
+                if (result.errors && result.errors.length) {
+                    emit(result.errors.join('\n') + '\n');
+                }
+                if (result.output) {
+                    emit(result.output);
+                }
+                if (result.exitCode !== null && result.exitCode !== 0
+                    && !(result.errors && result.errors.length)) {
+                    emit('\n[process exited with status ' + result.exitCode + ']\n');
+                }
+                compiler.dispose();
+            });
         }).then(function () {
             post('done');
         });

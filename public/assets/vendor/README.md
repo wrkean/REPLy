@@ -44,21 +44,20 @@ pyodide/pyodide-lock.json
 
 ### `c/` – C
 
-Provide `reply-clang.js` (a classic script) that defines:
+Install the prebuilt `@live-codes/clang-wasm` runtime (Clang 22 + LLD compiled
+to WebAssembly, with a `wasm32-wasi` sysroot):
 
-```js
-window.ReplyClang = {
-  /**
-   * @param {string} source  user C code
-   * @returns {Promise<{ wasm: ArrayBuffer|Uint8Array|null, diagnostics: string }>}
-   */
-  compile(source) {}
-};
+```sh
+npx --package @live-codes/clang-wasm clang-wasm-copy-assets public/assets/vendor/c
+# then copy the IIFE build next to the assets:
+# node_modules/@live-codes/clang-wasm/dist/clang-wasm.global.js
 ```
 
-`wasm` must be a WASI command module (it exports `_start` and imports from
-`wasi_snapshot_preview1`). `sandbox.js` supplies a minimal WASI runtime that
-captures stdout/stderr; `diagnostics` is shown as plain text (compiler errors).
+`clang-wasm.global.js` defines `self.clangWasm`; `sandbox.js` calls
+`clangWasm.createCompiler('c', { baseUrl })` and `compiler.run(source)`, which
+returns `{ stdout, stderr, output, errors, exitCode }`. The runtime executes
+the compiled module through a WASI shim with no socket or process imports, so
+user C code cannot reach the network even if the engine's own JS does.
 
 ### `php-wasm/` – PHP
 
