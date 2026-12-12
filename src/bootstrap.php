@@ -60,3 +60,28 @@ function verify_csrf(): void
 }
 
 date_default_timezone_set('UTC');
+
+require __DIR__ . '/helpers.php';
+
+$debug = env('APP_ENV') === 'local';
+error_reporting(E_ALL);
+ini_set('display_errors', $debug ? '1' : '0'); // never show errors to strangers
+ini_set('log_errors', '1');
+mb_internal_encoding('UTF-8');
+
+set_exception_handler(static function (Throwable $e) use ($debug): void {
+    error_log((string) $e);
+    if (!headers_sent()) {
+        http_response_code(500);
+        header('Content-Type: text/html; charset=utf-8');
+    }
+    echo $debug
+        ? '<pre>' . e((string) $e) . '</pre>'
+        : '<h1>Something went wrong.</h1><p>Please try again.</p>';
+});
+
+// Command-line tools (PHPUnit) need neither headers nor a session.
+if (PHP_SAPI !== 'cli') {
+    send_security_headers();
+    Reply\Session::start();
+}
