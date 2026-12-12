@@ -1,33 +1,41 @@
 /**
  * REPLy sandbox harness (Member 3).
  *
- * This file runs INSIDE the sandboxed iframe created by runner.js:
+ * Runs INSIDE the sandboxed iframe created by runner.js:
  *
  *   <iframe sandbox="allow-scripts" srcdoc="...">
  *
- * It has an opaque origin. It cannot read the app's DOM, cookies or
- * localStorage, and the CSP in the srcdoc document blocks all network access
- * except the self-hosted engine assets.
+ * The iframe has an opaque origin: it cannot read the app's DOM, cookies or
+ * localStorage, and its CSP blocks all network access except the self-hosted
+ * engine assets.
+ *
+ * Every language runs in a Web Worker inside this iframe. The worker keeps the
+ * iframe's main thread responsive, so the parent can always destroy the iframe
+ * on timeout or Stop - even when user code is in an infinite loop.
  *
  * Protocol (all messages carry the per-run nonce):
  *
  *   parent -> sandbox : { type: 'init', nonce, language, code }
- *   sandbox -> parent : { type: 'started' }
+ *   sandbox -> parent : { type: 'loading' }
+ *                       { type: 'started' }
  *                       { type: 'output', text }
  *                       { type: 'done' }
  *                       { type: 'error', message }
  *
- * The parent enforces the 5 s timeout and the Stop button by destroying this
- * iframe, which also terminates any worker or WASM instance inside it.
- *
- * The user's code is never interpolated into HTML: it is passed through
- * postMessage and, for JavaScript, embedded into a Blob worker script.
+ * User code is never interpolated into HTML. JavaScript is embedded into a
+ * Blob worker script; the WASM engines receive it through postMessage.
  */
 (function () {
     'use strict';
 
     var MAX_OUTPUT_BYTES = 16 * 1024;
     var TRUNCATION_MARKER = '\n... [output truncated at 16 KB]';
+    var PHP_INI = [
+        'allow_url_fopen=0',
+        'allow_url_include=0',
+        'disable_functions=curl_exec,curl_multi_exec,fsockopen,pfsockopen,stream_socket_client,socket_create,shell_exec,exec,system,passthru,proc_open,popen',
+    ].join('\n');
+
     var ORIGIN = (function () {
         var script = document.currentScript;
         if (!script || !script.src) {
@@ -50,8 +58,6 @@
         worker: null,
         workerUrl: null,
     };
-
-    // Messaging and output capture
 
     function post(type, payload) {
         var message = { nonce: state.nonce, type: type };
@@ -84,7 +90,6 @@
         return text.slice(0, low);
     }
 
-    /** Send output to the parent, capped at 16 KB of UTF-8. */
     function emit(text) {
         if (state.truncated) {
             return;
@@ -102,36 +107,28 @@
     }
 
     function reportError(error) {
-        var message = error && error.message ? error.message : String(error);
-        emit(message + '\n');
+        emit((error && error.message ? error.message : String(error)) + '\n');
     }
 
-    // Network lock (defence in depth on top of the CSP)
-
-    function lockNetwork() {
-        var blocked = function () {
-            throw new Error('Network access is disabled in the REPLy sandbox.');
-        };
-
-        try {
-            window.fetch = function () {
-                return Promise.reject(new Error('Network access is disabled in the REPLy sandbox.'));
-            };
-            window.XMLHttpRequest = blocked;
-            window.WebSocket = blocked;
-            window.EventSource = blocked;
-            window.importScripts = blocked;
-            if (window.navigator && window.navigator.sendBeacon) {
-                window.navigator.sendBeacon = function () {
-                    return false;
-                };
-            }
-        } catch (error) {
-            // Read-only globals: the CSP is still the real barrier.
+    function finishWorker() {
+        if (state.worker) {
+            state.worker.terminate();
+            state.worker = null;
+        }
+        if (state.workerUrl) {
+            URL.revokeObjectURL(state.workerUrl);
+            state.workerUrl = null;
         }
     }
 
-    // JavaScript: Blob Web Worker
+    function startWorker(source) {
+        var blob = new Blob([source], { type: 'text/javascript' });
+        state.workerUrl = URL.createObjectURL(blob);
+        state.worker = new Worker(state.workerUrl);
+        return state.worker;
+    }
+
+    // JavaScript: Blob Web Worker.
 
     function workerSource(code) {
         return [
@@ -192,25 +189,12 @@
         ].join('\n');
     }
 
-    function finishWorker() {
-        if (state.worker) {
-            state.worker.terminate();
-            state.worker = null;
-        }
-        if (state.workerUrl) {
-            URL.revokeObjectURL(state.workerUrl);
-            state.workerUrl = null;
-        }
-    }
-
     function runJavaScript(code) {
-        var blob = new Blob([workerSource(code)], { type: 'text/javascript' });
-        state.workerUrl = URL.createObjectURL(blob);
-        state.worker = new Worker(state.workerUrl);
+        var worker = startWorker(workerSource(code));
 
         post('started');
 
-        state.worker.onmessage = function (event) {
+        worker.onmessage = function (event) {
             var data = event.data || {};
             if (data.reply === 'output') {
                 emit(data.text);
@@ -220,7 +204,7 @@
             }
         };
 
-        state.worker.onerror = function (event) {
+        worker.onerror = function (event) {
             emit(String(event.message || 'Script error') + '\n');
             finishWorker();
             post('done');
@@ -228,176 +212,181 @@
         };
     }
 
-    // Shared helpers for the WASM engines
+    // WASM engines: Python (Pyodide), C (clang-wasm), PHP (php-wasm).
 
-    function loadScript(url) {
-        return new Promise(function (resolve, reject) {
-            var script = document.createElement('script');
-            script.src = url;
-            script.onload = function () {
-                resolve();
-            };
-            script.onerror = function () {
-                reject(new Error('Could not load engine asset: ' + url));
-            };
-            document.head.appendChild(script);
-        });
-    }
+    var ENGINE_SOURCE = [
+        "'use strict';",
+        "var origin = '';",
+        "var ini = '';",
+        "self.onmessage = function (event) {",
+        "  var data = event.data || {};",
+        "  if (data.type !== 'run') return;",
+        "  origin = data.origin;",
+        "  ini = data.ini || '';",
+        "  var task;",
+        "  try {",
+        "    if (data.language === 'python') task = runPython(data.code);",
+        "    else if (data.language === 'c') task = runC(data.code);",
+        "    else task = runPhp(data.source);",
+        "  } catch (error) {",
+        "    report(error);",
+        "    self.postMessage({ type: 'done' });",
+        "    return;",
+        "  }",
+        "  Promise.resolve(task).catch(report).then(function () {",
+        "    self.postMessage({ type: 'done' });",
+        "  });",
+        "};",
+        "function report(error) {",
+        "  self.postMessage({ type: 'error', message: String(error && error.message ? error.message : error) });",
+        "}",
+        "function out(text) {",
+        "  self.postMessage({ type: 'output', text: String(text) });",
+        "}",
+        "function lockNetwork() {",
+        "  try {",
+        "    self.fetch = function () { return Promise.reject(new Error('Network access is disabled in the REPLy sandbox.')); };",
+        "    self.XMLHttpRequest = function () { throw new Error('Network access is disabled in the REPLy sandbox.'); };",
+        "    self.WebSocket = function () { throw new Error('Network access is disabled in the REPLy sandbox.'); };",
+        "    self.EventSource = function () { throw new Error('Network access is disabled in the REPLy sandbox.'); };",
+        "  } catch (error) {}",
+        "}",
+        "function runPython(code) {",
+        "  var base = origin + '/assets/vendor/pyodide/';",
+        "  importScripts(base + 'pyodide.js');",
+        "  return self.loadPyodide({ indexURL: base }).then(function (pyodide) {",
+        "    pyodide.setStdout({ batched: function (line) { out(line + '\\n'); } });",
+        "    pyodide.setStderr({ batched: function (line) { out(line + '\\n'); } });",
+        "    lockNetwork();",
+        "    self.postMessage({ type: 'started' });",
+        "    return pyodide.runPythonAsync(code).catch(report);",
+        "  });",
+        "}",
+        "function runC(code) {",
+        "  var base = origin + '/assets/vendor/c/';",
+        "  importScripts(base + 'clang-wasm.global.js');",
+        "  if (!self.clangWasm || typeof self.clangWasm.createCompiler !== 'function') {",
+        "    throw new Error('The C engine is not installed. See public/assets/vendor/README.md.');",
+        "  }",
+        "  return self.clangWasm.createCompiler('c', { baseUrl: base }).then(function (compiler) {",
+        "    self.postMessage({ type: 'started' });",
+        "    return compiler.run(code).then(function (result) {",
+        "      if (result.errors && result.errors.length) {",
+        "        out(result.errors.join('\\n') + '\\n');",
+        "      }",
+        "      if (result.output) {",
+        "        out(result.output);",
+        "      }",
+        "      if (result.exitCode !== null && result.exitCode !== 0",
+        "          && !(result.errors && result.errors.length)) {",
+        "        out('\\n[process exited with status ' + result.exitCode + ']\\n');",
+        "      }",
+        "      compiler.dispose();",
+        "    });",
+        "  });",
+        "}",
+        "function installLockShim() {",
+        "  var queue = Promise.resolve();",
+        "  var shim = {",
+        "    request: function (name, options, callback) {",
+        "      if (typeof options === 'function') { callback = options; options = {}; }",
+        "      if (typeof callback !== 'function') { return Promise.resolve(); }",
+        "      var run = queue.then(function () {",
+        "        return callback({ name: name, mode: (options && options.mode) || 'exclusive' });",
+        "      });",
+        "      queue = run.then(function () {}, function () {});",
+        "      return run;",
+        "    },",
+        "    query: function () { return Promise.resolve({ held: [], pending: [] }); },",
+        "  };",
+        "  try {",
+        "    Object.defineProperty(self.navigator, 'locks', { value: shim, configurable: true });",
+        "  } catch (error) {}",
+        "}",
+        "function runPhp(source) {",
+        "  var base = origin + '/assets/vendor/php-wasm/';",
+        "  installLockShim();",
+"  if (typeof self.document === 'undefined') {",
+"    self.document = {",
+"      currentScript: null,",
+"      getElementById: function () { return null; },",
+"      querySelector: function () { return null; },",
+"      createElement: function () { return {}; },",
+"      addEventListener: function () {},",
+"      removeEventListener: function () {},",
+"      body: { style: {}, appendChild: function () {}, removeChild: function () {} },",
+"      documentElement: { style: {} },",
+"      fullscreenEnabled: false,",
+"      fullscreenElement: null,",
+"    };",
+"  }",
+"  if (typeof self.window === 'undefined') self.window = self;",
+"  if (typeof self.screen === 'undefined') self.screen = { width: 0, height: 0, orientation: null };",
+        // Firefox fails to fetch a whole static module graph from a Blob worker, but
+        // explicit dynamic imports of the same modules work, so preload them.
+        "  var deps = ['_Event.mjs', 'fsOps.mjs', 'OutputBuffer.mjs', 'resolveDependencies.mjs', 'webTransactions.mjs', 'PhpBase.mjs', 'PhpWebBase.mjs'];",
+        "  return Promise.all(deps.map(function (name) { return import(base + name); })).then(function () { return import(base + 'PhpWeb.mjs'); }).then(function (module) {",
+        "    var PhpWeb = module.PhpWeb || (module.default && module.default.PhpWeb);",
+        "    if (typeof PhpWeb !== 'function') {",
+        "      throw new Error('The PHP engine is not installed. See public/assets/vendor/README.md.');",
+        "    }",
+        "    var php = new PhpWeb({ ini: ini });",
+        "    php.addEventListener('output', function (event) { out((event.detail || []).join('')); });",
+        "    php.addEventListener('error', function (event) { out((event.detail || []).join('')); });",
+        "    self.postMessage({ type: 'started' });",
+        "    return php.run(source);",
+        "  });",
+        "}",
+    ].join('\n');
 
-    function missingEngine(name, path) {
-        return new Error(
-            'The ' + name + ' engine is not installed. ' +
-            'Add the prebuilt WASM build under ' + path + ' (see public/assets/vendor/README.md).'
-        );
-    }
-
-    // Python: Pyodide
-
-    function runPython(code) {
-        var pyodideUrl = ORIGIN + '/assets/vendor/pyodide/';
+    function runWasmEngine(language, code) {
+        var worker = startWorker(ENGINE_SOURCE);
 
         post('loading');
 
-        var load = typeof window.loadPyodide === 'function'
-            ? Promise.resolve()
-            : loadScript(pyodideUrl + 'pyodide.js');
-
-        return load.then(function () {
-            if (typeof window.loadPyodide !== 'function') {
-                throw missingEngine('Python (Pyodide)', 'public/assets/vendor/pyodide/');
+        worker.onmessage = function (event) {
+            var data = event.data || {};
+            if (data.type === 'started') {
+                post('started');
+            } else if (data.type === 'output') {
+                emit(data.text);
+            } else if (data.type === 'error') {
+                emit(String(data.message) + '\n');
+            } else if (data.type === 'done') {
+                finishWorker();
+                post('done');
             }
-            return window.loadPyodide({ indexURL: pyodideUrl });
-        }).then(function (pyodide) {
-            pyodide.setStdout({ batched: function (line) { emit(line + '\n'); } });
-            pyodide.setStderr({ batched: function (line) { emit(line + '\n'); } });
-            lockNetwork();
-            post('started');
-            return pyodide.runPythonAsync(code).catch(function (error) {
-                reportError(error);
-            });
-        }).then(function () {
-            post('done');
-        });
-    }
-
-    // C: Clang/LLVM -> WASM (prebuilt @live-codes/clang-wasm runtime)
-
-    function runC(code) {
-        post('loading');
-        var base = ORIGIN + '/assets/vendor/c/';
-        var load = window.clangWasm
-            ? Promise.resolve()
-            : loadScript(base + 'clang-wasm.global.js');
-
-        return load.then(function () {
-            if (!window.clangWasm || typeof window.clangWasm.createCompiler !== 'function') {
-                throw missingEngine('C (Clang/LLVM)', 'public/assets/vendor/c/');
-            }
-            return window.clangWasm.createCompiler('c', { baseUrl: base });
-        }).then(function (compiler) {
-            post('started');
-            return compiler.run(code).then(function (result) {
-                if (result.errors && result.errors.length) {
-                    emit(result.errors.join('\n') + '\n');
-                }
-                if (result.output) {
-                    emit(result.output);
-                }
-                if (result.exitCode !== null && result.exitCode !== 0
-                    && !(result.errors && result.errors.length)) {
-                    emit('\n[process exited with status ' + result.exitCode + ']\n');
-                }
-                compiler.dispose();
-            });
-        }).then(function () {
-            post('done');
-        });
-    }
-
-    // PHP: php-wasm
-
-    // Web Locks is unavailable in an opaque-origin iframe. Everything here
-    // runs on one thread, so a promise-chain mutex is enough.
-    function installLockShim() {
-        var queue = Promise.resolve();
-        var shim = {
-            request: function (name, options, callback) {
-                if (typeof options === 'function') {
-                    callback = options;
-                    options = {};
-                }
-                if (typeof callback !== 'function') {
-                    return Promise.resolve();
-                }
-                var run = queue.then(function () {
-                    return callback({ name: name, mode: (options && options.mode) || 'exclusive' });
-                });
-                queue = run.then(function () {}, function () {});
-                return run;
-            },
-            query: function () {
-                return Promise.resolve({ held: [], pending: [] });
-            },
         };
 
-        try {
-            Object.defineProperty(window.navigator, 'locks', { value: shim, configurable: true });
-        } catch (error) {
-            // If this fails the runtime reports it; the CSP still contains the code.
-        }
-    }
-
-    function runPhp(code) {
-        var base = ORIGIN + '/assets/vendor/php-wasm/';
-        post('loading');
-        installLockShim();
-        // Snippets are PHP code, not HTML templates: default to PHP mode.
-        var source = code.indexOf('<?') === -1 ? '<?php\n' + code : code;
-        var ini = [
-            'allow_url_fopen=0',
-            'allow_url_include=0',
-            'disable_functions=curl_exec,curl_multi_exec,fsockopen,pfsockopen,stream_socket_client,socket_create,shell_exec,exec,system,passthru,proc_open,popen',
-        ].join('\n');
-
-        return import(base + 'PhpWeb.mjs').catch(function () {
-            throw missingEngine('PHP (php-wasm)', 'public/assets/vendor/php-wasm/');
-        }).then(function (module) {
-            var PhpWeb = module.PhpWeb || (module.default && module.default.PhpWeb);
-            if (typeof PhpWeb !== 'function') {
-                throw missingEngine('PHP (php-wasm)', 'public/assets/vendor/php-wasm/');
-            }
-            var php = new PhpWeb({ ini: ini });
-            php.addEventListener('output', function (event) {
-                emit((event.detail || []).join(''));
-            });
-            php.addEventListener('error', function (event) {
-                emit((event.detail || []).join(''));
-            });
-            return php.run(source).then(function (result) {
-                if (typeof result === 'string' && result !== '') {
-                    emit(result);
-                }
-            });
-        }).then(function () {
+        worker.onerror = function (event) {
+            emit(String(event.message || 'Engine error') + '\n');
+            finishWorker();
             post('done');
+            event.preventDefault();
+        };
+
+        worker.postMessage({
+            type: 'run',
+            language: language,
+            code: code,
+            source: language === 'php'
+                ? (code.indexOf('<?') === -1 ? '<?php\n' + code : code)
+                : code,
+            ini: PHP_INI,
+            origin: ORIGIN,
         });
     }
 
-    // Entry point
-
     function start(language, code) {
-        switch (language) {
-            case 'javascript':
-                return runJavaScript(code);
-            case 'python':
-                return runPython(code);
-            case 'c':
-                return runC(code);
-            case 'php':
-                return runPhp(code);
-            default:
-                throw new Error('Unsupported language: ' + String(language));
+        if (language === 'javascript') {
+            runJavaScript(code);
+            return;
         }
+        if (language === 'python' || language === 'c' || language === 'php') {
+            runWasmEngine(language, code);
+            return;
+        }
+        throw new Error('Unsupported language: ' + String(language));
     }
 
     window.addEventListener('message', function (event) {
@@ -416,10 +405,7 @@
         state.started = true;
 
         try {
-            Promise.resolve(start(data.language, data.code)).catch(function (error) {
-                reportError(error);
-                post('done');
-            });
+            start(data.language, data.code);
         } catch (error) {
             reportError(error);
             post('done');
