@@ -256,6 +256,8 @@
     function runPython(code) {
         var pyodideUrl = ORIGIN + '/assets/vendor/pyodide/';
 
+        post('loading');
+
         var load = typeof window.loadPyodide === 'function'
             ? Promise.resolve()
             : loadScript(pyodideUrl + 'pyodide.js');
@@ -426,6 +428,7 @@
     }
 
     function runC(code) {
+        post('loading');
         var load = window.ReplyClang
             ? Promise.resolve()
             : loadScript(ORIGIN + '/assets/vendor/c/reply-clang.js');
@@ -454,6 +457,7 @@
 
     function runPhp(code) {
         var base = ORIGIN + '/assets/vendor/php-wasm/';
+        post('loading');
         var ini = [
             'allow_url_fopen=0',
             'allow_url_include=0',

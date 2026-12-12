@@ -134,7 +134,9 @@ $canRun = $loggedIn || $localBypass;
                     code: code.value,
                     output,
                     onState: (next) => {
-                        if (next === 'running') {
+                        if (next === 'loading') {
+                            setState('loading engine', 'info');
+                        } else if (next === 'running') {
                             setState('running', 'warning');
                         } else if (next === 'timedout') {
                             setState('timed out', 'danger');

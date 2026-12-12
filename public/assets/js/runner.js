@@ -81,7 +81,7 @@ window.Runner = (function () {
         var origin = window.location.origin;
         var csp = [
             "default-src 'none'",
-            "script-src " + origin + " blob:",
+            "script-src 'wasm-unsafe-eval' " + origin + " blob:",
             "worker-src blob:",
             "connect-src " + origin,
             "style-src 'none'",
@@ -186,6 +186,9 @@ window.Runner = (function () {
         }
 
         switch (data.type) {
+            case 'loading':
+                this.notify('loading');
+                break;
             case 'started':
                 // The 5 s limit starts when user code starts, not when the
                 // engine loads.

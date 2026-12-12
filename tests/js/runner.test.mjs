@@ -173,6 +173,30 @@ test('a run resolves with the collected output', async () => {
     assert.equal(result.stopped, false);
     assert.deepEqual(states, ['running', 'done']);
     assert.equal(frame.parentNode, null, 'iframe is removed');
+    assert.match(frame.srcdoc, /wasm-unsafe-eval/, 'CSP allows WebAssembly');
+    assert.equal(frame.attrs.sandbox, 'allow-scripts');
+});
+
+test('the sandbox document never contains user code', async () => {
+    const { startRun } = boot();
+    const { frame } = await startRun({
+        code: "console.log('</script><img src=x onerror=alert(1)>')",
+    });
+
+    assert.ok(!frame.srcdoc.includes('<img'), 'user code is not interpolated into srcdoc');
+    assert.equal(frame.sent[0].code, "console.log('</script><img src=x onerror=alert(1)>')");
+});
+
+test('the loading state is forwarded while an engine loads', async () => {
+    const { startRun } = boot();
+    const { promise, frame, nonce, states } = await startRun({ language: 'python' });
+
+    frame.emit({ nonce, type: 'loading' });
+    frame.emit({ nonce, type: 'started' });
+    frame.emit({ nonce, type: 'done' });
+
+    await promise;
+    assert.deepEqual(states, ['running', 'loading', 'done']);
 });
 
 test('the 5 s timeout fires after started and marks timedOut', async () => {
