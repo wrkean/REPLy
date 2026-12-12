@@ -77,6 +77,12 @@ and listens for its `output`/`error` events. `php8.4-web.mjs` fetches its wasm
 relative to its own URL, so keep the files together. The `ini` string disables
 URL wrappers and process/network functions before user code runs.
 
+The web build assumes it runs on a page's main thread, but the runner hosts it
+in a Web Worker (so timeout/Stop can always terminate it). `sandbox.js` therefore
+shims the few browser globals it touches (`document`, `window`, `screen`) and
+preloads its module dependencies explicitly, which works around a Firefox
+module-worker loading bug. Keep that in mind when bumping the php-wasm version.
+
 ## Security notes
 
 - Engines run inside the same sandboxed iframe as the user code, so a broken
