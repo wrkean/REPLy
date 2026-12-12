@@ -1,0 +1,6 @@
+# Engine assets are fetched from an opaque-origin sandboxed iframe,
+# so they must be readable cross-origin. Apache deployments only;
+# the Docker/Render deployment needs the same header (see README.md).
+<IfModule mod_headers.c>
+    Header set Access-Control-Allow-Origin "*"
+</IfModule>

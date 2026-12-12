@@ -21,7 +21,7 @@ sql/seed-demo.sql        demo accounts and posts
 ```
 
 Consume Member 1's auth/CSRF helpers, Member 3's `Runner.run()`, and
-`src/Database.php`.
+`src/Database.php`. Runner integration example and deployment asset requirements: [03-runner-and-sandbox.md](03-runner-and-sandbox.md).
 
 ## Deployment
 
