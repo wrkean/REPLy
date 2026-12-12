@@ -26,6 +26,8 @@ src/Profile.php           profile queries
 Do **not** touch `src/Database.php` (shared), the runner (`assets/js/runner.js`),
 or DM code.
 
+Runner route/login guard and the asset headers in `public/index.php` are covered in [03-runner-and-sandbox.md](03-runner-and-sandbox.md).
+
 ## App skeleton
 
 - [ ] Front controller with a small exact-match router (GET/POST) and 404 page.

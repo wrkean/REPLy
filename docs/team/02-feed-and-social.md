@@ -22,7 +22,7 @@ views/project/*         project post form/detail
 
 Consume `Reply\Auth`, `csrf_field()`, `verify_csrf()`, `e()`, and
 `Reply\View` from Member 1. Consume `Runner.run()` from Member 3 for the Run
-button (do not write your own sandbox).
+button (do not write your own sandbox). Integration example and rules: [03-runner-and-sandbox.md](03-runner-and-sandbox.md).
 
 ## Posts and data layer
 
