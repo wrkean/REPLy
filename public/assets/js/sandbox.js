@@ -316,9 +316,41 @@
 
     // PHP: php-wasm
 
+    // Web Locks is unavailable in an opaque-origin iframe. Everything here
+    // runs on one thread, so a promise-chain mutex is enough.
+    function installLockShim() {
+        var queue = Promise.resolve();
+        var shim = {
+            request: function (name, options, callback) {
+                if (typeof options === 'function') {
+                    callback = options;
+                    options = {};
+                }
+                if (typeof callback !== 'function') {
+                    return Promise.resolve();
+                }
+                var run = queue.then(function () {
+                    return callback({ name: name, mode: (options && options.mode) || 'exclusive' });
+                });
+                queue = run.then(function () {}, function () {});
+                return run;
+            },
+            query: function () {
+                return Promise.resolve({ held: [], pending: [] });
+            },
+        };
+
+        try {
+            Object.defineProperty(window.navigator, 'locks', { value: shim, configurable: true });
+        } catch (error) {
+            // If this fails the runtime reports it; the CSP still contains the code.
+        }
+    }
+
     function runPhp(code) {
         var base = ORIGIN + '/assets/vendor/php-wasm/';
         post('loading');
+        installLockShim();
         // Snippets are PHP code, not HTML templates: default to PHP mode.
         var source = code.indexOf('<?') === -1 ? '<?php\n' + code : code;
         var ini = [
@@ -334,12 +366,7 @@
             if (typeof PhpWeb !== 'function') {
                 throw missingEngine('PHP (php-wasm)', 'public/assets/vendor/php-wasm/');
             }
-            var php = new PhpWeb({
-                locateFile: function (file) {
-                    return base + file;
-                },
-                ini: ini,
-            });
+            var php = new PhpWeb({ ini: ini });
             php.addEventListener('output', function (event) {
                 emit((event.detail || []).join(''));
             });
