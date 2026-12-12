@@ -19,8 +19,8 @@ Access-Control-Allow-Origin: *
 ```
 
 for everything under `/assets/vendor/`. On Apache, `.htaccess` here does that.
-On the Render/Docker deployment, Member 4 must add the same header for these
-paths (or serve the directory with a static server configured for it).
+The `php -S` dev router (`public/index.php`) streams these files with the
+header, and the Render/Docker deployment must do the same (Member 4).
 Classic `<script src>` loads work without CORS, but WASM/`fetch` and ES module
 imports do not.
 
