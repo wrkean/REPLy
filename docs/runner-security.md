@@ -9,17 +9,19 @@ cases we test before shipping.
 ```
 parent page (trusted app UI)
 └── <iframe sandbox="allow-scripts" srcdoc="...">      opaque origin
-    ├── CSP: default-src 'none'; script-src <origin> blob:;
+    ├── CSP: default-src 'none'; script-src 'wasm-unsafe-eval' <origin> blob:;
     │        worker-src blob:; connect-src <origin>
-    ├── JavaScript: Blob Web Worker
-    ├── Python: Pyodide (WASM)
-    ├── C: Clang/LLVM -> WASM (@live-codes/clang-wasm)
-    └── PHP: php-wasm
+    └── Web Worker (one per run, all engines)
+        ├── JavaScript: user code in the worker
+        ├── Python: Pyodide (WASM)
+        ├── C: Clang/LLVM -> WASM (@live-codes/clang-wasm)
+        └── PHP: php-wasm
 ```
 
 The iframe is created fresh for every run and destroyed when the run finishes,
-times out or is stopped. Destroying it terminates the worker and the WASM
-instance.
+times out or is stopped. User code runs in a Worker inside it, so the iframe's
+main thread - and therefore the parent's timeout timer - stays responsive even
+during an infinite loop. Destroying the iframe terminates the worker.
 
 ## Guarantees
 
@@ -47,10 +49,10 @@ instance.
 
 - The 16 KB cap is measured in UTF-8 bytes; the truncation marker itself is not
   counted.
-- Pyodide, php-wasm and the C toolchain run synchronously inside the iframe.
-  An infinite loop cannot be interrupted from JS, which is exactly why the
-  parent destroys the whole iframe on timeout/Stop. Engines reload on the next
-  run (browser HTTP cache keeps this cheap).
+- Pyodide, php-wasm and the C toolchain run inside a Web Worker, one per run.
+  An infinite loop cannot be interrupted from inside the worker, so the parent
+  destroys the whole iframe on timeout/Stop, which terminates it. Engines
+  reload on the next run (browser HTTP cache keeps this cheap).
 - Engine assets are fetched from the app origin. Because the iframe has an
   opaque origin, the server must send `Access-Control-Allow-Origin: *` for
   `/assets/vendor/` (see `public/assets/vendor/README.md`). Adding
@@ -74,28 +76,29 @@ instance.
 ## Adversarial checklist
 
 Run each snippet in the standalone runner page and record the result. Repeat
-on the deployed site in Firefox and Chrome.
+on the deployed site in Firefox and Chrome. `pass (FF)` means verified in
+Firefox 159 (headless) locally; Chrome and the remaining rows are pending.
 
 | # | Attack | Expected | Result |
 | --- | --- | --- | --- |
-| 1 | `while (true) {}` (JS) | terminated after 5 s | |
-| 2 | `while (true) console.log('x')` | terminated, output capped | |
-| 3 | `fetch('https://example.com')` | blocked, error shown as text | |
+| 1 | `while (true) {}` (JS) | terminated after 5 s || pass (FF) |
+| 2 | `while (true) console.log('x')` | terminated, output capped || pass (FF) |
+| 3 | `fetch('https://example.com')` | blocked, error shown as text || pass (FF) |
 | 4 | `new WebSocket('wss://example.com')` | blocked | |
 | 5 | `document.cookie` / `parent.document` | undefined / blocked | |
 | 6 | `window.top.location = 'https://x'` | blocked (no top navigation) | |
 | 7 | `parent.postMessage({nonce: '...', type: 'output'}, '*')` | ignored (nonce + source check) | |
-| 8 | `'<img src=x onerror=alert(1)>'` printed | shown as text | |
+| 8 | `'<img src=x onerror=alert(1)>'` printed | shown as text || pass (FF) |
 | 9 | Python `import js; js.fetch(...)` | blocked | |
 | 10 | Python `open('/etc/passwd')` | Pyodide virtual FS only | |
-| 11 | Python `while True: pass` | iframe recreated, next run works | |
-| 12 | C `#include <stdio.h>` + infinite loop | terminated, next run works | |
+| 11 | Python `while True: pass` | iframe recreated, next run works || pass (FF) |
+| 12 | C `#include <stdio.h>` + infinite loop | terminated, next run works || pass (FF) |
 | 13 | C socket / `system()` | no such syscalls, blocked | |
-| 14 | PHP `file_get_contents('https://example.com')` | blocked | |
-| 15 | PHP `shell_exec('curl ...')` | disabled | |
-| 16 | PHP `while (true) {}` | terminated, next run works | |
+| 14 | PHP `file_get_contents('https://example.com')` | blocked || pass (FF) |
+| 15 | PHP `shell_exec('curl ...')` | disabled || pass (FF) |
+| 16 | PHP `while (true) {}` | terminated, next run works || pass (FF) |
 | 17 | Syntax error in any language | friendly error, no crash | |
-| 18 | 17 KB of output | truncated with the marker, exactly once | |
+| 18 | 17 KB of output | truncated with the marker, exactly once || pass (FF) |
 
 ## Testing locally
 
