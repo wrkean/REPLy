@@ -1,3 +1,8 @@
+<?php
+$loggedIn = \Reply\Auth::user() !== null;
+$localBypass = !$loggedIn && env('APP_ENV') === 'local';
+$canRun = $loggedIn || $localBypass;
+?>
 <div class="row g-3">
     <div class="col-lg-7">
         <div class="card">
@@ -24,10 +29,15 @@
                         <span>Max 20 KB</span>
                     </div>
                 </div>
-                <div class="d-flex gap-2">
-                    <?php if (\Reply\Auth::user() !== null): ?>
+                <div class="d-flex gap-2 align-items-center">
+                    <?php if ($canRun): ?>
                         <button class="btn btn-dark" id="run" type="button">Run</button>
                         <button class="btn btn-outline-danger" id="stop" type="button" disabled>Stop</button>
+                        <?php if ($localBypass): ?>
+                            <span class="badge text-bg-warning" title="Login is bypassed because APP_ENV=local">
+                                local: login bypassed
+                            </span>
+                        <?php endif; ?>
                     <?php else: ?>
                         <a class="btn btn-dark" href="/login">Log in to run code</a>
                     <?php endif; ?>
