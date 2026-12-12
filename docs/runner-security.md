@@ -100,7 +100,8 @@ on the deployed site in Firefox and Chrome.
 The JavaScript engine can be tested without any engine assets:
 
 ```sh
-node tests/js/sandbox-js.test.mjs
+node tests/js/sandbox-js.test.mjs   # sandbox harness: capture, cap, errors
+node tests/js/runner.test.mjs       # parent: nonce, timeout, stop, cap
 ```
 
 For the full runner:
