@@ -15,8 +15,14 @@ Course project: PHP application, Supabase (Postgres) database, in-browser code e
 ## Repo layout
 
 ```
-src/Database.php   Supabase Postgres connection (PDO)
-docs/SPEC.md       Product spec and technical decisions
+public/index.php   front controller: dev asset server + Router dispatch
+public/assets/     runner JS, vendored CodeMirror and WASM engines
+routes/            one route file per module (auth.php, home.php, ...)
+src/               PHP classes (namespace Reply), bootstrap and helpers
+views/             templates rendered inside views/layout.php
+docs/              spec, runner security notes, per-member guides
+tests/             PHP test bootstrap, Node harness tests for the runner
+sql/schema.sql     Postgres schema
 ```
 
 ## Getting started

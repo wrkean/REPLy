@@ -11,12 +11,16 @@ Every other module can rely on your session, CSRF, escaping, and view helpers.
 ## You own
 
 ```
-public/index.php          front controller + route table
+public/index.php          front controller: dev asset server + dispatch
 public/.htaccess          rewrite to front controller
+routes/auth.php           login/register/logout routes (one file per module)
 src/Auth.php              sessions, register/login/logout, current user
 src/Csrf.php              token generation + verification
+src/Session.php           session start, idle timeout, flash messages
+src/Router.php            route registration, dispatch, default CSRF check
 src/View.php              render templates inside views/layout.php
-src/bootstrap.php         autoload, .env loader, e(), session start
+src/bootstrap.php         autoload, .env loader, e(), error handling
+src/helpers.php           csrf_token(), flash(), redirect(), abort(), ...
 views/layout.php          Bootstrap layout + nav (login state)
 views/auth/*              register, login
 views/profile/*           profile, edit
@@ -30,14 +34,15 @@ Runner route/login guard and the asset headers in `public/index.php` are covered
 
 ## App skeleton
 
-- [ ] Front controller with a small exact-match router (GET/POST) and 404 page.
-- [ ] `views/layout.php` with Bootstrap 5 CDN, nav showing Login/Register or
+- [x] Front controller with a small pattern router (GET/POST, `{param}`),
+      404 and 405 pages.
+- [x] `views/layout.php` with Bootstrap 5 CDN, nav showing Login/Register or
       username/Logout.
-- [ ] `src/bootstrap.php`: PSR-4 autoloader for `Reply\`, `.env` loader,
-      `e()` helper, `session_start()` with `HttpOnly`, `SameSite=Lax`,
+- [x] `src/bootstrap.php`: PSR-4 autoloader for `Reply\`, `.env` loader,
+      `e()` helper, and `Session::start()` with `HttpOnly`, `SameSite=Lax`,
       `Secure` when HTTPS.
-- [ ] Flash messages (success/error) rendered in the layout.
-- [ ] `Reply\View::render()` so every page uses one layout.
+- [x] Flash messages (success/error) rendered in the layout.
+- [x] `Reply\View::render()` so every page uses one layout.
 
 ## Authentication
 
@@ -45,8 +50,8 @@ Runner route/login guard and the asset headers in `public/index.php` are covered
       password (min 8); unique checks; `password_hash()`; insert into `users`.
 - [ ] `Auth::login()`: `password_verify()`, `session_regenerate_id(true)`,
       store user id. Generic error message (don't reveal which field was wrong).
-- [ ] `/logout` POST with CSRF.
-- [ ] CSRF helper: one token per session, `hash_equals()`, hidden input in every form.
+- [x] `/logout` POST with CSRF.
+- [x] CSRF helper: one token per session, `hash_equals()`, hidden input in every form.
 - [ ] Redirect rules: guests to `/login?next=...`, logged-in users away from
       `/login` and `/register`.
 
