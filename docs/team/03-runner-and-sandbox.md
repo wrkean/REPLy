@@ -4,9 +4,10 @@ This is the security-critical module. Strangers' code will run in other
 people's browsers, so build it standalone first, test it adversarially, and
 only then wire it into the feed and DMs.
 
-**Status:** the runner module itself is implemented on `feat/runner`.
-Integration into the feed and DMs is still open (Members 2 and 4). Local engine
-builds are installed but not committed - see [Engine assets](#engine-assets).
+**Status:** the runner module itself is implemented and merged into `main`
+(`feat/runner`, PR #1). Integration into the feed and DMs is still open
+(Members 2 and 4). Local engine builds are installed but not committed - see
+[Engine assets](#engine-assets).
 
 ## Mission
 

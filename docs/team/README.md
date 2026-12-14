@@ -17,8 +17,8 @@ with several accounts.
 
 ## Shared rules
 
-- **Branches:** one branch per member (`feat/auth`, `feat/feed`, `feat/runner`,
-  `feat/dm`), merged into `main` regularly.
+- **Branches:** short-lived branches per task (e.g. `feat/auth-skeleton`,
+  `feat/runner`), merged into `main` by pull request and deleted afterwards.
 - **Never edit another member's module without asking.** Shared helpers are
   owned by Member 1; request changes there through them.
 - **Escape everything you print.** Use the shared `e()` helper for all user
@@ -36,7 +36,7 @@ Reply\Auth::user(): ?array          // current user row or null
 Reply\Auth::requireLogin(): void    // redirect to /login if guest
 Reply\Auth::id(): ?string
 csrf_field(): string                // hidden input for forms
-verify_csrf(): void                 // dies on bad token
+verify_csrf(): void                 // aborts with 419 on bad token
 e(?string $s): string               // HTML escaping
 Reply\View::render(string $tpl, array $data = []): void
 ```
