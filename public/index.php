@@ -11,6 +11,15 @@ if (PHP_SAPI === 'cli-server') {
         // here. The file is streamed by us because php -S drops headers set
         // by a router that returns false.
         if (str_starts_with($file, __DIR__ . '/assets/vendor/')) {
+            // $file may contain '..', so compare resolved paths, not prefixes.
+            $real = realpath($file);
+            $vendor = realpath(__DIR__ . '/assets/vendor');
+            if ($real === false || $vendor === false || !str_starts_with($real, $vendor . DIRECTORY_SEPARATOR)) {
+                http_response_code(404);
+
+                return;
+            }
+
             $types = [
                 'js' => 'application/javascript',
                 'mjs' => 'application/javascript',
@@ -21,12 +30,12 @@ if (PHP_SAPI === 'cli-server') {
                 'html' => 'text/html; charset=utf-8',
                 'ts' => 'text/plain; charset=utf-8',
             ];
-            $extension = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+            $extension = strtolower(pathinfo($real, PATHINFO_EXTENSION));
 
             header('Access-Control-Allow-Origin: *');
             header('Content-Type: ' . ($types[$extension] ?? 'application/octet-stream'));
-            header('Content-Length: ' . filesize($file));
-            readfile($file);
+            header('Content-Length: ' . filesize($real));
+            readfile($real);
 
             return;
         }
