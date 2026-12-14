@@ -4,3 +4,7 @@ node_modules/
 .DS_Store
 *.log
 /tmp/
+# Prebuilt runner engines are installed locally, never committed.
+/public/assets/vendor/pyodide/
+/public/assets/vendor/c/
+/public/assets/vendor/php-wasm/

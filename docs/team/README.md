@@ -46,10 +46,16 @@ Reply\View::render(string $tpl, array $data = []): void
 Runner.run({
   language: 'javascript' | 'python' | 'c' | 'php',
   code: string,
-  output: HTMLElement,     // where plain-text output is appended
-  onState: (state) => {}   // 'running' | 'done' | 'timedout' | 'stopped'
+  output: HTMLElement,     // plain-text output is appended - clear it first
+  onState: (state) => {}   // 'loading' | 'running' | 'done' | 'timedout' | 'stopped'
 }): Promise<{ output: string, timedOut: boolean, stopped: boolean }>
+Runner.stop()              // stop the current run
+Runner.isRunning(): boolean
 ```
+
+Only one run is active at a time. `result.output` is the final capped string
+to use for **Share output**. Integration example and rules:
+`docs/team/03-runner-and-sandbox.md`.
 
 ## Integration order
 
