@@ -46,13 +46,13 @@ Runner route/login guard and the asset headers in `public/index.php` are covered
 
 ## Authentication
 
-- [ ] `Auth::register()`: validate username (3–30 chars, `[A-Za-z0-9_]`), email,
+- [x] `Auth::register()`: validate username (3–30 chars, `[A-Za-z0-9_]`), email,
       password (min 8); unique checks; `password_hash()`; insert into `users`.
-- [ ] `Auth::login()`: `password_verify()`, `session_regenerate_id(true)`,
+- [x] `Auth::login()`: `password_verify()`, `session_regenerate_id(true)`,
       store user id. Generic error message (don't reveal which field was wrong).
 - [x] `/logout` POST with CSRF.
 - [x] CSRF helper: one token per session, `hash_equals()`, hidden input in every form.
-- [ ] Redirect rules: guests to `/login?next=...`, logged-in users away from
+- [x] Redirect rules: guests to `/login?next=...`, logged-in users away from
       `/login` and `/register`.
 
 ## Profiles
