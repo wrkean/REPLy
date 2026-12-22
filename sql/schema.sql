@@ -20,6 +20,10 @@ create table if not exists users (
     created_at    timestamptz not null default now()
 );
 
+-- Login and profile URLs treat usernames and emails case-insensitively.
+create unique index if not exists users_username_lower_idx on users (lower(username));
+create unique index if not exists users_email_lower_idx on users (lower(email));
+
 -- ---------------------------------------------------------------------------
 -- Posts: runnable code snippets or shared projects
 -- ---------------------------------------------------------------------------

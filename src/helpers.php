@@ -35,6 +35,31 @@ function is_safe_path(?string $path): bool
         && !preg_match('/[[:cntrl:]]/', $path);  // no line breaks or control characters
 }
 
+/**
+ * Only same-site paths are accepted as a post-login destination. Auth pages
+ * are rejected too, so login cannot redirect back to itself.
+ */
+function safe_next(?string $next, string $fallback = '/'): string
+{
+    if (!is_safe_path($next)) {
+        return $fallback;
+    }
+
+    $path = parse_url($next, PHP_URL_PATH);
+    if (!is_string($path) || $path === '') {
+        return $fallback;
+    }
+
+    $normalized = $path === '/' ? '/' : strtolower(rtrim($path, '/'));
+    foreach (['/login', '/register', '/logout'] as $blocked) {
+        if ($normalized === $blocked || str_starts_with($normalized, $blocked . '/')) {
+            return $fallback;
+        }
+    }
+
+    return $next;
+}
+
 function redirect(string $path, int $status = 303): never
 {
     if (!is_safe_path($path)) {
