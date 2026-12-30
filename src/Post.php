@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace Reply;
 
+use PDO;
+
 /**
  * Posts: runnable code snippets and shared projects. Member 2 owns this file.
  */
 final class Post
 {
+    /** Sentinel used for guests so viewer joins never match a real user. */
+    private const NO_VIEWER_ID = '00000000-0000-0000-0000-000000000000';
+
     /** Returns the new post id. */
     public static function createCode(string $userId, string $body, string $code, string $language): ?string
     {
@@ -36,10 +41,217 @@ final class Post
         return false;
     }
 
-    /** @return array<int, array<string, mixed>> */
-    public static function feed(?string $viewerId, int $page = 1, int $perPage = 20): array
+    /**
+     * Newest first, paginated. $filter is one of: everyone, following, projects.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function feed(?string $viewerId, int $page = 1, int $perPage = 20, string $filter = 'everyone', ?string $tag = null): array
     {
-        // TODO: newest first, paginated; optionally only followed authors.
-        return [];
+        return self::feedPage($viewerId, $page, $perPage, $filter, $tag)['posts'];
+    }
+
+    /**
+     * One page of feed posts, newest first, with author, reactions, and latest comment.
+     *
+     * @return array{posts: array<int, array<string, mixed>>, has_more: bool}
+     */
+    public static function feedPage(
+        ?string $viewerId,
+        int $page = 1,
+        int $perPage = 20,
+        string $filter = 'everyone',
+        ?string $tag = null
+    ): array {
+        $page = max(1, $page);
+        $perPage = max(1, min(50, $perPage));
+        $filter = in_array($filter, ['everyone', 'following', 'projects'], true) ? $filter : 'everyone';
+        $tag = $tag !== null ? trim($tag) : null;
+        if ($tag === '') {
+            $tag = null;
+        }
+
+        if ($filter === 'following' && $viewerId === null) {
+            return ['posts' => [], 'has_more' => false];
+        }
+
+        $viewerKey = $viewerId ?? self::NO_VIEWER_ID;
+        $conditions = [];
+        $params = [$viewerKey, $viewerKey];
+
+        if ($tag !== null) {
+            $conditions[] = 'p.tags @> array[?]::text[]';
+            $params[] = $tag;
+        } elseif ($filter === 'projects') {
+            $conditions[] = "p.kind = 'project'";
+        } elseif ($filter === 'following') {
+            $conditions[] = '(p.user_id = ? or exists (select 1 from follows f2 where f2.follower_id = ? and f2.followee_id = p.user_id))';
+            $params[] = (string) $viewerId;
+            $params[] = (string) $viewerId;
+        }
+
+        $where = $conditions === [] ? '' : 'where ' . implode(' and ', $conditions);
+
+        $sql = <<<SQL
+select
+    p.id,
+    p.kind,
+    p.body,
+    p.code,
+    p.language,
+    p.title,
+    p.description,
+    array_to_json(p.tags) as tags_json,
+    p.link,
+    p.created_at,
+    u.id as author_id,
+    u.username as author_username,
+    u.avatar_url as author_avatar_url,
+    coalesce(cm.comment_count, 0) as comment_count,
+    lc.body as latest_comment_body,
+    lc.created_at as latest_comment_created_at,
+    lc.username as latest_comment_username,
+    coalesce(rc.reaction_counts, '{}'::jsonb) as reaction_counts,
+    vr.emoji as viewer_reaction,
+    case when exists (
+        select 1 from follows vf
+        where vf.follower_id = ? and vf.followee_id = p.user_id
+    ) then 1 else 0 end as following
+from posts p
+join users u on u.id = p.user_id
+left join lateral (
+    select count(*)::int as comment_count
+    from comments c
+    where c.post_id = p.id
+) cm on true
+left join lateral (
+    select c.body, c.created_at, cu.username
+    from comments c
+    join users cu on cu.id = c.user_id
+    where c.post_id = p.id
+    order by c.created_at desc, c.id desc
+    limit 1
+) lc on true
+left join lateral (
+    select jsonb_object_agg(r.emoji, r.cnt) as reaction_counts
+    from (
+        select emoji, count(*)::int as cnt
+        from reactions
+        where post_id = p.id
+        group by emoji
+    ) r
+) rc on true
+left join reactions vr on vr.post_id = p.id and vr.user_id = ?
+{$where}
+order by p.created_at desc, p.id desc
+limit ? offset ?
+SQL;
+
+        $stmt = Database::connection()->prepare($sql);
+        $position = 1;
+        foreach ($params as $param) {
+            $stmt->bindValue($position++, (string) $param, PDO::PARAM_STR);
+        }
+        $stmt->bindValue($position++, $perPage + 1, PDO::PARAM_INT);
+        $stmt->bindValue($position, ($page - 1) * $perPage, PDO::PARAM_INT);
+        $stmt->execute();
+
+        $rows = $stmt->fetchAll();
+        $hasMore = count($rows) > $perPage;
+        if ($hasMore) {
+            array_pop($rows);
+        }
+
+        $posts = [];
+        foreach ($rows as $row) {
+            $posts[] = self::hydrateFeedRow($row);
+        }
+
+        return ['posts' => $posts, 'has_more' => $hasMore];
+    }
+
+    /** @return array<string, int> Tag name => number of project posts using it. */
+    public static function popularTags(int $limit = 10): array
+    {
+        $limit = max(1, min(50, $limit));
+        $stmt = Database::connection()->prepare(
+            "select t.tag, count(*)::int as post_count
+             from posts p
+             cross join lateral unnest(p.tags) as t(tag)
+             where p.kind = 'project' and t.tag is not null and t.tag <> ''
+             group by t.tag
+             order by post_count desc, t.tag asc
+             limit ?"
+        );
+        $stmt->bindValue(1, $limit, PDO::PARAM_INT);
+        $stmt->execute();
+
+        $tags = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $tags[(string) $row['tag']] = (int) $row['post_count'];
+        }
+
+        return $tags;
+    }
+
+    /** @param array<string, mixed> $row */
+    private static function hydrateFeedRow(array $row): array
+    {
+        $tags = [];
+        $decodedTags = json_decode((string) ($row['tags_json'] ?? '[]'), true);
+        if (is_array($decodedTags)) {
+            foreach ($decodedTags as $tag) {
+                if (is_string($tag) && $tag !== '') {
+                    $tags[] = $tag;
+                }
+            }
+        }
+
+        $reactionCounts = [];
+        foreach (Reaction::EMOJI as $emoji) {
+            $reactionCounts[$emoji] = 0;
+        }
+        $decodedReactions = json_decode((string) ($row['reaction_counts'] ?? '{}'), true);
+        if (is_array($decodedReactions)) {
+            foreach (Reaction::EMOJI as $emoji) {
+                $reactionCounts[$emoji] = (int) ($decodedReactions[$emoji] ?? 0);
+            }
+        }
+
+        $latestComment = null;
+        if (($row['latest_comment_username'] ?? null) !== null) {
+            $latestComment = [
+                'username' => (string) $row['latest_comment_username'],
+                'body' => (string) ($row['latest_comment_body'] ?? ''),
+                'created_at' => (string) ($row['latest_comment_created_at'] ?? ''),
+            ];
+        }
+
+        $viewerReaction = $row['viewer_reaction'] ?? null;
+
+        return [
+            'id' => (string) $row['id'],
+            'kind' => ($row['kind'] ?? '') === 'project' ? 'project' : 'code',
+            'body' => (string) ($row['body'] ?? ''),
+            'code' => ($row['code'] ?? null) !== null ? (string) $row['code'] : null,
+            'language' => ($row['language'] ?? null) !== null ? (string) $row['language'] : null,
+            'title' => ($row['title'] ?? null) !== null ? (string) $row['title'] : null,
+            'description' => ($row['description'] ?? null) !== null ? (string) $row['description'] : null,
+            'tags' => $tags,
+            'link' => ($row['link'] ?? null) !== null ? (string) $row['link'] : null,
+            'created_at' => (string) $row['created_at'],
+            'author' => [
+                'id' => (string) $row['author_id'],
+                'username' => (string) $row['author_username'],
+                'avatar_url' => ($row['author_avatar_url'] ?? null) !== null ? (string) $row['author_avatar_url'] : null,
+            ],
+            'following' => (int) ($row['following'] ?? 0) === 1,
+            'reaction_counts' => $reactionCounts,
+            'viewer_reaction' => is_string($viewerReaction) && in_array($viewerReaction, Reaction::EMOJI, true)
+                ? $viewerReaction
+                : null,
+            'comment_count' => (int) ($row['comment_count'] ?? 0),
+            'latest_comment' => $latestComment,
+        ];
     }
 }

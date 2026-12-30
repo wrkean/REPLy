@@ -1,8 +1,8 @@
 <?php
 
 /**
- * @var array<string, int> $popularTags Tag name => number of preview projects using it.
- * @var string $activeTag Currently selected preview tag, or an empty string.
+ * @var array<string, int> $popularTags Tag name => number of project posts using it.
+ * @var string $activeTag Currently selected tag, or an empty string.
  */
 ?>
 <aside class="col-xl-3 d-none d-xl-block feed-sidebar-right" aria-label="Feed information">

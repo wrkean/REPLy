@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Feed page shell (Phase 2 visual preview).
+ * Feed page shell.
  *
  * @var array{username: string, avatar_url: ?string}|null $viewer
  * @var list<array<string, mixed>> $posts
@@ -10,7 +10,10 @@
  * @var string|null $activeTab One of: everyone, following, projects; null when a tag filter is active.
  * @var string $activeTag Active tag filter, or an empty string.
  * @var bool $showFollowingPrompt True when a guest opens the Following tab.
- * @var bool $hasOwnPost True when an own sample post is visible on the page.
+ * @var bool $hasOwnPost True when an own post is visible on the page.
+ * @var bool $loadError True when the feed could not be loaded from the database.
+ * @var int $page Current page number.
+ * @var bool $hasMore True when an Older page exists.
  */
 $initialsOf = static function (string $username): string {
     $clean = preg_replace('/[^A-Za-z0-9]/', '', $username) ?? '';
@@ -21,6 +24,22 @@ $avatarVariantOf = static function (string $username): int {
     return (int) (sprintf('%u', crc32($username)) % 5);
 };
 $isLoggedIn = $viewer !== null;
+
+$pageQuery = [];
+if ($activeTab !== null && $activeTab !== 'everyone') {
+    $pageQuery['tab'] = $activeTab;
+}
+if ($activeTag !== '') {
+    $pageQuery['tag'] = $activeTag;
+}
+$pageUrl = static function (int $number) use ($pageQuery): string {
+    $params = $pageQuery;
+    if ($number > 1) {
+        $params['page'] = $number;
+    }
+
+    return $params === [] ? '/' : '/?' . http_build_query($params);
+};
 ?>
 <link rel="stylesheet" href="/assets/css/feed.css">
 
@@ -44,8 +63,8 @@ $isLoggedIn = $viewer !== null;
                     <path d="M12 7.5h.01"/>
                 </svg>
                 <span>
-                    <strong>Interface preview</strong> &mdash; these are sample posts. Posting, reactions,
-                    comments, follows, and deletion are not connected to the database yet.
+                    <strong>Live feed</strong> &mdash; posts load from the database. Posting, reactions,
+                    comments, follows, and deletion are not connected yet.
                 </span>
             </div>
 
@@ -63,61 +82,100 @@ $isLoggedIn = $viewer !== null;
                 </div>
             <?php endif; ?>
 
-            <?php require __DIR__ . '/_composer.php'; ?>
+            <?php if ($loadError): ?>
+                <div class="alert alert-danger" role="alert">
+                    <h2 class="h6 fw-bold alert-heading">We couldn&rsquo;t load the feed</h2>
+                    <p class="mb-0 small">Something went wrong while reading posts. Please try again in a moment.</p>
+                </div>
+            <?php else: ?>
+                <?php require __DIR__ . '/_composer.php'; ?>
 
-            <div class="feed-list d-flex flex-column gap-3 mt-3">
-                <?php if ($posts !== []): ?>
-                    <?php foreach ($posts as $post): ?>
-                        <?php require dirname(__DIR__) . '/post/_card.php'; ?>
-                    <?php endforeach; ?>
-                <?php else: ?>
-                    <div class="feed-empty">
-                        <div class="card-body px-3 py-5 text-center">
-                            <div class="feed-empty-icon" aria-hidden="true">
+                <div class="feed-list d-flex flex-column gap-3 mt-3">
+                    <?php if ($posts !== []): ?>
+                        <?php foreach ($posts as $post): ?>
+                            <?php require dirname(__DIR__) . '/post/_card.php'; ?>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <div class="feed-empty">
+                            <div class="card-body px-3 py-5 text-center">
+                                <div class="feed-empty-icon" aria-hidden="true">
+                                    <?php if ($showFollowingPrompt || ($activeTab === 'following' && $isLoggedIn)): ?>
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                             stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                                            <circle cx="9" cy="8" r="3"/>
+                                            <path d="M3.5 20c.4-3.2 2.4-5 5.5-5s5.1 1.8 5.5 5"/>
+                                            <path d="M16 5.5a3 3 0 0 1 0 5.8"/>
+                                            <path d="M17.5 15.2c1.7.6 2.7 2.1 3 4.3"/>
+                                        </svg>
+                                    <?php else: ?>
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                             stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                                            <path d="M4 6.5h16v11H8l-4 3z"/>
+                                            <path d="M8 10h8"/>
+                                            <path d="M8 13.5h5"/>
+                                        </svg>
+                                    <?php endif; ?>
+                                </div>
+
                                 <?php if ($showFollowingPrompt): ?>
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                                         stroke-linecap="round" stroke-linejoin="round" focusable="false">
-                                        <circle cx="9" cy="8" r="3"/>
-                                        <path d="M3.5 20c.4-3.2 2.4-5 5.5-5s5.1 1.8 5.5 5"/>
-                                        <path d="M16 5.5a3 3 0 0 1 0 5.8"/>
-                                        <path d="M17.5 15.2c1.7.6 2.7 2.1 3 4.3"/>
-                                    </svg>
+                                    <h2 class="h5 fw-bold">Follow developers to build your feed</h2>
+                                    <p class="text-secondary mb-3">
+                                        Log in to follow people and see their latest snippets and projects here.
+                                    </p>
+                                    <a class="btn btn-sm btn-dark" href="/login?next=<?= e(rawurlencode('/?tab=following')) ?>">Log in to follow</a>
+                                <?php elseif ($activeTab === 'following' && $isLoggedIn && $page === 1): ?>
+                                    <h2 class="h5 fw-bold">No posts from people you follow yet</h2>
+                                    <p class="text-secondary mb-3">
+                                        When you follow other developers, their snippets and projects will show up here.
+                                    </p>
+                                    <a class="btn btn-sm btn-dark" href="/">Browse everyone</a>
+                                <?php elseif ($activeTag !== ''): ?>
+                                    <h2 class="h5 fw-bold">No projects tagged #<?= e($activeTag) ?> yet</h2>
+                                    <p class="text-secondary mb-3">Try another tag or browse the full feed.</p>
+                                    <a class="btn btn-sm btn-dark" href="/">Browse all posts</a>
+                                <?php elseif ($page > 1): ?>
+                                    <h2 class="h5 fw-bold">No more posts</h2>
+                                    <p class="text-secondary mb-3">You have reached the end of the feed.</p>
+                                    <a class="btn btn-sm btn-dark" href="<?= e($pageUrl(1)) ?>">Back to latest posts</a>
                                 <?php else: ?>
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                                         stroke-linecap="round" stroke-linejoin="round" focusable="false">
-                                        <path d="M4 6.5h16v11H8l-4 3z"/>
-                                        <path d="M8 10h8"/>
-                                        <path d="M8 13.5h5"/>
-                                    </svg>
+                                    <h2 class="h5 fw-bold">Nothing here yet</h2>
+                                    <p class="text-secondary mb-3">Be the first to share a runnable snippet or project with the community.</p>
+                                    <?php if ($isLoggedIn): ?>
+                                        <a class="btn btn-sm btn-dark" href="#composer">Share a post</a>
+                                    <?php else: ?>
+                                        <a class="btn btn-sm btn-dark" href="/login?next=%2F">Log in to post</a>
+                                    <?php endif; ?>
                                 <?php endif; ?>
                             </div>
-
-                            <?php if ($showFollowingPrompt): ?>
-                                <h2 class="h5 fw-bold">Follow developers to build your feed</h2>
-                                <p class="text-secondary mb-3">
-                                    Log in to follow people and see their latest snippets and projects here.
-                                </p>
-                                <a class="btn btn-sm btn-dark" href="/login?next=<?= e(rawurlencode('/?tab=following')) ?>">Log in to follow</a>
-                            <?php elseif ($activeTag !== ''): ?>
-                                <h2 class="h5 fw-bold">No projects tagged #<?= e($activeTag) ?> yet</h2>
-                                <p class="text-secondary mb-3">Try another tag or browse the full feed.</p>
-                                <a class="btn btn-sm btn-dark" href="/">Browse all posts</a>
-                            <?php else: ?>
-                                <h2 class="h5 fw-bold">Nothing here yet</h2>
-                                <p class="text-secondary mb-3">Be the first to share a runnable snippet or project with the community.</p>
-                                <?php if ($isLoggedIn): ?>
-                                    <a class="btn btn-sm btn-dark" href="#composer">Share a post</a>
-                                <?php else: ?>
-                                    <a class="btn btn-sm btn-dark" href="/login?next=%2F">Log in to post</a>
-                                <?php endif; ?>
-                            <?php endif; ?>
                         </div>
-                    </div>
-                <?php endif; ?>
-            </div>
+                    <?php endif; ?>
+                </div>
 
-            <?php if ($posts !== []): ?>
-                <p class="feed-end text-center mt-4 mb-0">You&rsquo;re all caught up.</p>
+                <?php if ($posts !== [] && ($page > 1 || $hasMore)): ?>
+                    <nav class="d-flex justify-content-center mt-4" aria-label="Feed pagination">
+                        <ul class="pagination pagination-sm mb-0">
+                            <li class="page-item<?= $page <= 1 ? ' disabled' : '' ?>">
+                                <?php if ($page > 1): ?>
+                                    <a class="page-link" href="<?= e($pageUrl($page - 1)) ?>" rel="prev">Newer</a>
+                                <?php else: ?>
+                                    <span class="page-link">Newer</span>
+                                <?php endif; ?>
+                            </li>
+                            <li class="page-item disabled"><span class="page-link">Page <?= $page ?></span></li>
+                            <li class="page-item<?= $hasMore ? '' : ' disabled' ?>">
+                                <?php if ($hasMore): ?>
+                                    <a class="page-link" href="<?= e($pageUrl($page + 1)) ?>" rel="next">Older</a>
+                                <?php else: ?>
+                                    <span class="page-link">Older</span>
+                                <?php endif; ?>
+                            </li>
+                        </ul>
+                    </nav>
+                <?php endif; ?>
+
+                <?php if ($posts !== [] && !$hasMore): ?>
+                    <p class="feed-end text-center mt-4 mb-0">You&rsquo;re all caught up.</p>
+                <?php endif; ?>
             <?php endif; ?>
         </section>
 
@@ -138,7 +196,7 @@ $isLoggedIn = $viewer !== null;
                         This would remove the post, its comments, and its reactions. This action cannot be undone.
                     </p>
                     <p class="small text-secondary mb-0">
-                        Preview only &mdash; deletion will be enabled when the backend is connected.
+                        Deletion isn&rsquo;t connected yet and will be enabled in a later step.
                     </p>
                 </div>
                 <div class="modal-footer border-0 pt-0">

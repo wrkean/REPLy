@@ -3,8 +3,8 @@
 /**
  * Reusable feed post card for code snippets and project posts.
  *
- * Preview only: data-changing controls are inert. Guests are sent to the
- * existing login page for actions that require an account.
+ * Rows come from Post::feedPage(). Data-changing controls (follow, delete)
+ * remain visual-only until the social actions are wired up.
  *
  * @var array<string, mixed> $post
  * @var array{username: string, avatar_url: ?string}|null $viewer
@@ -17,8 +17,10 @@ $author = is_array($post['author'] ?? null) ? $post['author'] : [];
 $authorUsername = (string) ($author['username'] ?? 'unknown');
 $authorAvatarUrl = $author['avatar_url'] ?? null;
 $isOwn = !empty($post['is_own']);
+$isFollowing = !empty($post['following']);
 $createdAt = (string) ($post['created_at'] ?? '');
 $timeLabel = (string) ($post['time_label'] ?? '');
+$timeTitle = (string) ($post['time_title'] ?? '');
 $body = trim((string) ($post['body'] ?? ''));
 $commentCount = (int) ($post['comment_count'] ?? 0);
 $latestComment = is_array($post['latest_comment'] ?? null) ? $post['latest_comment'] : null;
@@ -42,7 +44,7 @@ $languageLabels = [
                 <div class="d-flex flex-wrap align-items-center gap-2">
                     <span class="fw-semibold" id="post-<?= e($postId) ?>-author">@<?= e($authorUsername) ?></span>
                     <span class="text-secondary" aria-hidden="true">&middot;</span>
-                    <time class="feed-post-meta" datetime="<?= e($createdAt) ?>"><?= e($timeLabel) ?></time>
+                    <time class="feed-post-meta" datetime="<?= e($createdAt) ?>"<?= $timeTitle !== '' ? ' title="' . e($timeTitle) . '"' : '' ?>><?= e($timeLabel) ?></time>
                     <?php if ($kind === 'project'): ?>
                         <span class="badge rounded-pill text-bg-light border fw-medium">Project</span>
                     <?php endif; ?>
@@ -55,8 +57,8 @@ $languageLabels = [
             <div class="d-flex align-items-center gap-1 flex-shrink-0">
                 <?php if (!$isOwn): ?>
                     <?php if ($viewer !== null): ?>
-                        <button class="btn btn-sm btn-outline-secondary feed-follow-btn" type="button"
-                                title="Preview only - following will be connected with the backend">Follow</button>
+                        <button class="btn btn-sm <?= $isFollowing ? 'btn-outline-dark' : 'btn-outline-secondary' ?> feed-follow-btn" type="button"
+                                title="<?= e($isFollowing ? 'Following - changing this is not connected yet' : 'Follow - not connected yet') ?>"><?= $isFollowing ? 'Following' : 'Follow' ?></button>
                     <?php else: ?>
                         <a class="btn btn-sm btn-outline-secondary feed-follow-btn" href="/login?next=%2F">Follow</a>
                     <?php endif; ?>
@@ -109,7 +111,7 @@ $languageLabels = [
                         <?php if ($viewer !== null): ?>
                             <button class="feed-run-btn" type="button"
                                     aria-label="<?= e('Run ' . $languageLabel . ' snippet by @' . $authorUsername) ?>"
-                                    title="Preview only - Run will be connected with the shared runner next">
+                                    title="Run is not connected yet">
                                 <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false">
                                     <path d="M5 3.5v9l7-4.5z"/>
                                 </svg>
@@ -186,14 +188,17 @@ $languageLabels = [
             <?php
             $commentUsername = (string) ($latestComment['username'] ?? 'unknown');
             $commentBody = trim((string) ($latestComment['body'] ?? ''));
+            $commentCreatedAt = (string) ($latestComment['created_at'] ?? '');
             $commentTimeLabel = (string) ($latestComment['time_label'] ?? '');
+            $commentTimeTitle = (string) ($latestComment['time_title'] ?? '');
             ?>
             <div class="feed-comments-preview">
                 <span class="feed-avatar feed-avatar--sm feed-avatar--v<?= $avatarVariantOf($commentUsername) ?>" aria-hidden="true"><?= e($initialsOf($commentUsername)) ?></span>
                 <div class="feed-comment-text">
                     <span class="fw-semibold text-dark">@<?= e($commentUsername) ?></span>
                     <?php if ($commentTimeLabel !== ''): ?>
-                        <span class="feed-post-meta">&middot; <?= e($commentTimeLabel) ?></span>
+                        <span class="feed-post-meta">&middot;</span>
+                        <time class="feed-post-meta" datetime="<?= e($commentCreatedAt) ?>"<?= $commentTimeTitle !== '' ? ' title="' . e($commentTimeTitle) . '"' : '' ?>><?= e($commentTimeLabel) ?></time>
                     <?php endif; ?>
                     <?php if ($commentBody !== ''): ?>
                         <div class="feed-comment-body-text"><?= e($commentBody) ?></div>

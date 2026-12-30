@@ -3,8 +3,8 @@
 /**
  * Visual create-post section.
  *
- * Preview only: this is intentionally not a <form> and has no POST action.
- * Backend integration will replace it with the real create flow.
+ * Posting is not connected yet: this is intentionally not a <form> and has
+ * no POST action. Backend integration will replace it with the create flow.
  *
  * @var array{username: string, avatar_url: ?string}|null $viewer
  * @var callable(string): string $initialsOf
@@ -45,7 +45,7 @@
                             </button>
                         </div>
                         <div class="d-flex align-items-center gap-2">
-                            <span class="small text-secondary" id="composer-preview-hint">Preview only</span>
+                            <span class="small text-secondary" id="composer-preview-hint">Posting not connected yet</span>
                             <button class="btn btn-sm btn-dark feed-composer-submit" type="button" disabled
                                     aria-describedby="composer-preview-hint">Post</button>
                         </div>
