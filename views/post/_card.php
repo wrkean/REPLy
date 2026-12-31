@@ -77,6 +77,14 @@ $languageLabels = [
                 <?php endif; ?>
 
                 <?php if ($isOwn && $viewer !== null): ?>
+                    <?php
+                    $deleteLabel = $kind === 'project'
+                        ? (string) ($post['title'] ?? 'Untitled project')
+                        : ($body !== '' ? $body : 'Code snippet');
+                    if (mb_strlen($deleteLabel, 'UTF-8') > 80) {
+                        $deleteLabel = mb_substr($deleteLabel, 0, 77, 'UTF-8') . '...';
+                    }
+                    ?>
                     <div class="dropdown">
                         <button class="feed-more-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false"
                                 aria-label="Actions for your post">
@@ -89,7 +97,9 @@ $languageLabels = [
                         <ul class="dropdown-menu dropdown-menu-end">
                             <li>
                                 <button class="dropdown-item text-danger" type="button"
-                                        data-bs-toggle="modal" data-bs-target="#deletePostModal">Delete post</button>
+                                        data-bs-toggle="modal" data-bs-target="#deletePostModal"
+                                        data-delete-post-action="/posts/<?= e(rawurlencode($postId)) ?>/delete"
+                                        data-delete-post-label="<?= e($deleteLabel) ?>">Delete post</button>
                             </li>
                         </ul>
                     </div>

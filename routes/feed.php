@@ -425,6 +425,58 @@ $router->post('/posts/{postId}/reactions', static function (array $params): void
     redirect($target);
 });
 
+// Delete an own post. The Router verifies CSRF.
+$router->post('/posts/{postId}/delete', static function (array $params): void {
+    $viewerRow = Auth::user();
+    if ($viewerRow === null) {
+        flash('error', 'Log in to delete posts.');
+        redirect('/login?next=%2F');
+    }
+
+    $postId = (string) ($params['postId'] ?? '');
+    if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iD', $postId) !== 1) {
+        abort(404);
+    }
+
+    $returnTo = input('return_to');
+    $returnPath = is_safe_path($returnTo) ? $returnTo : '/';
+    $hashPos = strpos($returnPath, '#');
+    if ($hashPos !== false) {
+        $returnPath = substr($returnPath, 0, $hashPos);
+    }
+    if ($returnPath === '') {
+        $returnPath = '/';
+    }
+
+    try {
+        $deleted = Post::delete($postId, (string) $viewerRow['id']);
+    } catch (Throwable $e) {
+        error_log('Post deletion failed: ' . $e);
+        flash('error', "We couldn't delete your post right now. Please try again.");
+        redirect($returnPath);
+    }
+
+    if (!$deleted) {
+        $errors = Post::errors();
+        $message = (string) ($errors['form'] ?? '');
+        if ($message === 'That post no longer exists.') {
+            abort(404);
+        }
+        if ($message === 'You can only delete your own posts.') {
+            abort(403);
+        }
+        if ($message === '') {
+            error_log('Post deletion failed without a validation error.');
+            $message = "We couldn't delete your post right now. Please try again.";
+        }
+        flash('error', $message);
+        redirect($returnPath);
+    }
+
+    flash('success', 'Post deleted.');
+    redirect($returnPath);
+});
+
 // Follow or unfollow another developer. The Router verifies CSRF.
 $router->post('/users/{userId}/follow', static function (array $params): void {
     $viewerRow = Auth::user();

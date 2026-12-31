@@ -250,10 +250,33 @@ final class Post
         return null;
     }
 
-    /** Only the owner may delete. */
+    /** Only the owner may delete. Comments and reactions cascade in the database. */
     public static function delete(string $id, string $userId): bool
     {
-        // TODO: delete where id = ? and user_id = ?.
+        self::$errors = [];
+
+        if (!preg_match(self::UUID_PATTERN, $id)) {
+            self::$errors['form'] = 'That post no longer exists.';
+            return false;
+        }
+        if (!preg_match(self::UUID_PATTERN, $userId)) {
+            self::$errors['form'] = 'Log in to delete posts.';
+            return false;
+        }
+
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare('delete from posts where id = ? and user_id = ? returning id');
+        $stmt->execute([$id, $userId]);
+        if ($stmt->fetchColumn() !== false) {
+            return true;
+        }
+
+        $exists = $pdo->prepare('select 1 from posts where id = ? limit 1');
+        $exists->execute([$id]);
+        self::$errors['form'] = $exists->fetchColumn() !== false
+            ? 'You can only delete your own posts.'
+            : 'That post no longer exists.';
+
         return false;
     }
 

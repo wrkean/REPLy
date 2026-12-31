@@ -14,6 +14,7 @@
  * @var bool $loadError True when the feed could not be loaded from the database.
  * @var int $page Current page number.
  * @var bool $hasMore True when an Older page exists.
+ * @var string $returnPath Safe path for post actions on this feed view.
  * @var array{post_type: string, body: string, language: string, code: string, title: string, description: string, tags: string, link: string, errors: array<string, string>} $composer
  */
 $initialsOf = static function (string $username): string {
@@ -65,7 +66,7 @@ $pageUrl = static function (int $number) use ($pageQuery): string {
                 </svg>
                 <span>
                     <strong>Live feed</strong> &mdash; posts load from the database. Posting, Run, comments,
-                    reactions, and follows are connected; deletion is not connected yet.
+                    reactions, follows, and post deletion are connected.
                 </span>
             </div>
 
@@ -195,22 +196,24 @@ $pageUrl = static function (int $number) use ($pageQuery): string {
     <div class="modal fade" id="deletePostModal" tabindex="-1" aria-labelledby="deletePostModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content rounded-4 border-0">
-                <div class="modal-header border-0 pb-0">
-                    <h2 class="h5 modal-title fw-bold" id="deletePostModalLabel">Delete this post?</h2>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body">
-                    <p class="text-secondary mb-2">
-                        This would remove the post, its comments, and its reactions. This action cannot be undone.
-                    </p>
-                    <p class="small text-secondary mb-0">
-                        Deletion isn&rsquo;t connected yet and will be enabled in a later step.
-                    </p>
-                </div>
-                <div class="modal-footer border-0 pt-0">
-                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="button" class="btn btn-sm btn-danger" disabled>Delete post</button>
-                </div>
+                <form method="post" action="" data-delete-form>
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="return_to" value="<?= e($returnPath ?? '/') ?>">
+                    <div class="modal-header border-0 pb-0">
+                        <h2 class="h5 modal-title fw-bold" id="deletePostModalLabel">Delete this post?</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="small fw-semibold text-dark mb-2" data-delete-post-label hidden></p>
+                        <p class="text-secondary mb-2">
+                            This will permanently remove the post, its comments, and its reactions. This action cannot be undone.
+                        </p>
+                    </div>
+                    <div class="modal-footer border-0 pt-0">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-sm btn-danger">Delete post</button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>

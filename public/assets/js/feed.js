@@ -2,6 +2,7 @@
  * REPLy feed interactions (Member 2).
  *
  * - Switches the composer between text, code-snippet, and project modes.
+ * - Points the delete confirmation modal at the chosen own post.
  * - Wires feed Run/Stop controls to the shared in-browser Runner.
  *
  * Code execution stays entirely client-side in the existing sandbox; this
@@ -84,6 +85,27 @@
         }
 
         updateMode();
+    });
+
+    // Delete confirmation modal: target the own post that opened it.
+
+    document.querySelectorAll('[data-delete-post-action]').forEach(function (trigger) {
+        trigger.addEventListener('click', function () {
+            var modal = document.getElementById('deletePostModal');
+            if (!modal) {
+                return;
+            }
+            var form = modal.querySelector('[data-delete-form]');
+            if (form) {
+                form.setAttribute('action', trigger.getAttribute('data-delete-post-action') || '');
+            }
+            var label = modal.querySelector('[data-delete-post-label]');
+            if (label) {
+                var text = trigger.getAttribute('data-delete-post-label') || '';
+                label.textContent = text ? 'Post: ' + text : '';
+                label.hidden = text === '';
+            }
+        });
     });
 
     // Open a post's comments when a link or redirect targets its hash.
