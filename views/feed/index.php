@@ -64,8 +64,8 @@ $pageUrl = static function (int $number) use ($pageQuery): string {
                     <path d="M12 7.5h.01"/>
                 </svg>
                 <span>
-                    <strong>Live feed</strong> &mdash; posts load from the database. Posting, Run, and
-                    comments are connected; reactions, follows, and deletion are not connected yet.
+                    <strong>Live feed</strong> &mdash; posts load from the database. Posting, Run, comments,
+                    and reactions are connected; follows and deletion are not connected yet.
                 </span>
             </div>
 

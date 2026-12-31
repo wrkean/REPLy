@@ -747,6 +747,11 @@
     gap: .35rem;
 }
 
+.feed-reaction-form {
+    display: inline-flex;
+    margin: 0;
+}
+
 .feed-reaction {
     display: inline-flex;
     align-items: center;

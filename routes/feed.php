@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Reply\Auth;
 use Reply\Comment;
 use Reply\Post;
+use Reply\Reaction;
 use Reply\Router;
 use Reply\View;
 
@@ -361,4 +362,47 @@ $router->post('/posts/{postId}/comments', static function (array $params) use ($
 
     flash('success', 'Comment posted.');
     redirect($returnPath . '#post-' . rawurlencode($postId) . '-comments');
+});
+
+// Toggle, add, or change a reaction on a post. The Router verifies CSRF.
+$router->post('/posts/{postId}/reactions', static function (array $params): void {
+    $viewerRow = Auth::user();
+    if ($viewerRow === null) {
+        flash('error', 'Log in to react to posts.');
+        redirect('/login?next=%2F');
+    }
+
+    $postId = (string) ($params['postId'] ?? '');
+    if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iD', $postId) !== 1) {
+        abort(404);
+    }
+
+    $returnTo = input('return_to');
+    $returnPath = is_safe_path($returnTo) ? $returnTo : '/';
+    $hashPos = strpos($returnPath, '#');
+    if ($hashPos !== false) {
+        $returnPath = substr($returnPath, 0, $hashPos);
+    }
+    if ($returnPath === '') {
+        $returnPath = '/';
+    }
+    $target = $returnPath . '#post-' . rawurlencode($postId);
+
+    try {
+        Reaction::toggle($postId, (string) $viewerRow['id'], input('emoji'));
+    } catch (Throwable $e) {
+        error_log('Reaction update failed: ' . $e);
+        flash('error', "We couldn't update your reaction right now. Please try again.");
+        redirect($target);
+    }
+
+    $errors = Reaction::errors();
+    if (($errors['form'] ?? '') === 'That post no longer exists.') {
+        abort(404);
+    }
+    if ($errors !== []) {
+        flash('error', (string) reset($errors));
+    }
+
+    redirect($target);
 });
