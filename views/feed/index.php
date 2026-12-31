@@ -65,7 +65,7 @@ $pageUrl = static function (int $number) use ($pageQuery): string {
                 </svg>
                 <span>
                     <strong>Live feed</strong> &mdash; posts load from the database. Posting, Run, comments,
-                    and reactions are connected; follows and deletion are not connected yet.
+                    reactions, and follows are connected; deletion is not connected yet.
                 </span>
             </div>
 

@@ -3,8 +3,7 @@
 /**
  * Reusable feed post card for code snippets, text posts, and project posts.
  *
- * Rows come from Post::feedPage(). Data-changing controls (follow, delete)
- * remain visual-only until the social actions are wired up.
+ * Rows come from Post::feedPage().
  *
  * @var array<string, mixed> $post
  * @var array{username: string, avatar_url: ?string}|null $viewer
@@ -18,6 +17,7 @@ $kind = ($post['kind'] ?? 'code') === 'project' ? 'project' : 'code';
 $rawCode = (string) ($post['code'] ?? '');
 $isText = !empty($post['is_text']) || ($kind === 'code' && trim($rawCode) === '');
 $author = is_array($post['author'] ?? null) ? $post['author'] : [];
+$authorId = (string) ($author['id'] ?? '');
 $authorUsername = (string) ($author['username'] ?? 'unknown');
 $authorAvatarUrl = $author['avatar_url'] ?? null;
 $isOwn = !empty($post['is_own']);
@@ -63,10 +63,16 @@ $languageLabels = [
             <div class="d-flex align-items-center gap-1 flex-shrink-0">
                 <?php if (!$isOwn): ?>
                     <?php if ($viewer !== null): ?>
-                        <button class="btn btn-sm <?= $isFollowing ? 'btn-outline-dark' : 'btn-outline-secondary' ?> feed-follow-btn" type="button"
-                                title="<?= e($isFollowing ? 'Following - changing this is not connected yet' : 'Follow - not connected yet') ?>"><?= $isFollowing ? 'Following' : 'Follow' ?></button>
+                        <form class="feed-follow-form" method="post" action="/users/<?= e(rawurlencode($authorId)) ?>/follow">
+                            <?= csrf_field() ?>
+                            <input type="hidden" name="action" value="<?= $isFollowing ? 'unfollow' : 'follow' ?>">
+                            <input type="hidden" name="return_to" value="<?= e($returnPath) ?>">
+                            <button class="btn btn-sm <?= $isFollowing ? 'btn-outline-dark' : 'btn-outline-secondary' ?> feed-follow-btn" type="submit"
+                                    aria-label="<?= e(($isFollowing ? 'Unfollow @' : 'Follow @') . $authorUsername) ?>"
+                                    title="<?= e($isFollowing ? 'Unfollow @' . $authorUsername : 'Follow @' . $authorUsername) ?>"><?= $isFollowing ? 'Following' : 'Follow' ?></button>
+                        </form>
                     <?php else: ?>
-                        <a class="btn btn-sm btn-outline-secondary feed-follow-btn" href="/login?next=%2F">Follow</a>
+                        <a class="btn btn-sm btn-outline-secondary feed-follow-btn" href="/login?next=<?= e(rawurlencode('/#post-' . $postId)) ?>">Follow</a>
                     <?php endif; ?>
                 <?php endif; ?>
 

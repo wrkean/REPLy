@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Reply\Auth;
 use Reply\Comment;
+use Reply\Follow;
 use Reply\Post;
 use Reply\Reaction;
 use Reply\Router;
@@ -405,4 +406,63 @@ $router->post('/posts/{postId}/reactions', static function (array $params): void
     }
 
     redirect($target);
+});
+
+// Follow or unfollow another developer. The Router verifies CSRF.
+$router->post('/users/{userId}/follow', static function (array $params): void {
+    $viewerRow = Auth::user();
+    if ($viewerRow === null) {
+        flash('error', 'Log in to follow developers.');
+        redirect('/login?next=%2F');
+    }
+
+    $targetId = (string) ($params['userId'] ?? '');
+    if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iD', $targetId) !== 1) {
+        abort(404);
+    }
+
+    $returnTo = input('return_to');
+    $returnPath = is_safe_path($returnTo) ? $returnTo : '/';
+    $hashPos = strpos($returnPath, '#');
+    if ($hashPos !== false) {
+        $returnPath = substr($returnPath, 0, $hashPos);
+    }
+    if ($returnPath === '') {
+        $returnPath = '/';
+    }
+
+    $viewerId = (string) $viewerRow['id'];
+    if ($viewerId === $targetId) {
+        flash('error', 'You cannot follow yourself.');
+        redirect($returnPath);
+    }
+
+    $action = input('action');
+    $shouldFollow = match ($action) {
+        'follow' => true,
+        'unfollow' => false,
+        default => !Follow::isFollowing($viewerId, $targetId),
+    };
+
+    try {
+        if ($shouldFollow) {
+            Follow::follow($viewerId, $targetId);
+        } else {
+            Follow::unfollow($viewerId, $targetId);
+        }
+    } catch (Throwable $e) {
+        error_log('Follow update failed: ' . $e);
+        flash('error', "We couldn't update your follow list right now. Please try again.");
+        redirect($returnPath);
+    }
+
+    $errors = Follow::errors();
+    if (($errors['form'] ?? '') === 'That user does not exist.') {
+        abort(404);
+    }
+    if ($errors !== []) {
+        flash('error', (string) reset($errors));
+    }
+
+    redirect($returnPath);
 });

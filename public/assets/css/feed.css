@@ -431,6 +431,11 @@
     overflow-wrap: anywhere;
 }
 
+.feed-follow-form {
+    display: inline-flex;
+    margin: 0;
+}
+
 .feed-follow-btn {
     padding: .2rem .7rem;
     border-radius: 999px;
