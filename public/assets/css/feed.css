@@ -790,7 +790,13 @@
     gap: .35rem;
     color: #6c757d;
     font-size: .82rem;
+    text-decoration: none;
     white-space: nowrap;
+}
+
+.feed-comment-count:hover {
+    color: var(--feed-ink);
+    text-decoration: underline;
 }
 
 .feed-comment-count svg {
@@ -826,6 +832,147 @@
     overflow: hidden;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
+    white-space: pre-wrap;
+}
+
+/* Full comments panel */
+
+.feed-comments {
+    margin-top: .65rem;
+    padding-top: .55rem;
+    border-top: 1px solid var(--feed-border);
+}
+
+.feed-comments-summary {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    color: var(--feed-soft-ink);
+    cursor: pointer;
+    font-size: .82rem;
+    font-weight: 600;
+    list-style: none;
+    user-select: none;
+}
+
+.feed-comments-summary::-webkit-details-marker {
+    display: none;
+}
+
+.feed-comments-summary::before {
+    width: .42rem;
+    height: .42rem;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    content: '';
+    transform: rotate(-45deg);
+    transition: transform .15s ease;
+}
+
+.feed-comments[open] > .feed-comments-summary::before {
+    transform: rotate(45deg);
+}
+
+.feed-comments-summary:hover {
+    color: var(--feed-ink);
+}
+
+.feed-comments-count {
+    color: #868e96;
+    font-weight: 500;
+}
+
+.feed-comments-body {
+    display: flex;
+    flex-direction: column;
+    gap: .85rem;
+    margin-top: .8rem;
+}
+
+.feed-comments-empty {
+    margin: 0;
+    color: #6c757d;
+    font-size: .84rem;
+}
+
+.feed-comment-list {
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.feed-comment {
+    display: flex;
+    align-items: flex-start;
+    gap: .6rem;
+}
+
+.feed-comment-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.feed-comment-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .35rem;
+    font-size: .82rem;
+    line-height: 1.3;
+}
+
+.feed-comment-body {
+    margin-top: .15rem;
+    color: var(--feed-soft-ink);
+    font-size: .86rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.feed-comment-form {
+    padding-top: .75rem;
+    border-top: 1px dashed var(--feed-border);
+}
+
+.feed-comment-input {
+    min-height: 2.7rem;
+    resize: vertical;
+    border-color: var(--feed-border);
+    background: var(--feed-muted);
+    font-size: .86rem;
+    line-height: 1.45;
+}
+
+.feed-comment-input:focus {
+    border-color: #adb5bd;
+    background: #fff;
+    box-shadow: 0 0 0 .2rem rgba(33, 37, 41, .08);
+}
+
+.feed-comment-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    margin-top: .45rem;
+}
+
+.feed-comment-submit {
+    padding: .25rem .85rem;
+    border-radius: 999px;
+    font-size: .78rem;
+    font-weight: 600;
+}
+
+.feed-comment-login {
+    margin: 0;
+    color: #6c757d;
+    font-size: .84rem;
 }
 
 /* Empty and end states */
@@ -865,7 +1012,9 @@
 .feed-tag:focus-visible,
 .feed-run-btn:focus-visible,
 .feed-reaction:focus-visible,
-.feed-more-btn:focus-visible {
+.feed-more-btn:focus-visible,
+.feed-comments-summary:focus-visible,
+.feed-comment-count-link:focus-visible {
     outline: 2px solid #0d6efd;
     outline-offset: 2px;
 }

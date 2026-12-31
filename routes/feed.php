@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Reply\Auth;
+use Reply\Comment;
 use Reply\Post;
 use Reply\Router;
 use Reply\View;
@@ -57,6 +58,9 @@ $renderFeed = static function (array $input) use ($defaultComposer): void {
         $composer['errors'] = [];
     }
 
+    $commentForms = is_array($input['commentForms'] ?? null) ? $input['commentForms'] : [];
+    $openComments = is_array($input['openComments'] ?? null) ? $input['openComments'] : [];
+
     $filter = $activeTag !== '' ? 'everyone' : $activeTab;
     $showFollowingPrompt = $activeTab === 'following' && $activeTag === '' && $viewer === null;
 
@@ -72,6 +76,13 @@ $renderFeed = static function (array $input) use ($defaultComposer): void {
             $posts = $result['posts'];
             $hasMore = $result['has_more'];
         }
+
+        $commentsByPost = $posts === []
+            ? []
+            : Comment::forPosts(array_map(
+                static fn(array $post): string => (string) $post['id'],
+                $posts
+            ));
 
         $popularTags = Post::popularTags();
 
@@ -125,6 +136,25 @@ $renderFeed = static function (array $input) use ($defaultComposer): void {
                 $post['latest_comment']['time_label'] = $commentCreated['label'];
                 $post['latest_comment']['time_title'] = $commentCreated['title'];
             }
+
+            $postComments = $commentsByPost[$post['id']] ?? [];
+            foreach ($postComments as &$comment) {
+                $commentCreated = $formatTimestamp((string) $comment['created_at']);
+                $comment['created_at'] = $commentCreated['iso'];
+                $comment['time_label'] = $commentCreated['label'];
+                $comment['time_title'] = $commentCreated['title'];
+            }
+            unset($comment);
+            $post['comments'] = $postComments;
+
+            $submittedComment = $commentForms[$post['id']] ?? null;
+            $post['comment_form'] = is_array($submittedComment)
+                ? [
+                    'body' => is_string($submittedComment['body'] ?? null) ? $submittedComment['body'] : '',
+                    'error' => is_string($submittedComment['error'] ?? null) ? $submittedComment['error'] : '',
+                ]
+                : ['body' => '', 'error' => ''];
+            $post['comments_open'] = !empty($openComments[$post['id']]);
         }
         unset($post);
     } catch (Throwable $e) {
@@ -139,6 +169,18 @@ $renderFeed = static function (array $input) use ($defaultComposer): void {
     $activeNav = $activeTag !== '' || $activeTab === 'projects'
         ? 'projects'
         : ($activeTab === 'following' ? 'following' : 'feed');
+
+    $returnParams = [];
+    if ($activeTag === '' && $activeTab !== 'everyone') {
+        $returnParams['tab'] = $activeTab;
+    }
+    if ($activeTag !== '') {
+        $returnParams['tag'] = $activeTag;
+    }
+    if ($page > 1) {
+        $returnParams['page'] = $page;
+    }
+    $returnPath = $returnParams === [] ? '/' : '/?' . http_build_query($returnParams);
 
     $status = $loadError ? 500 : max(200, (int) ($input['status'] ?? 200));
 
@@ -156,6 +198,7 @@ $renderFeed = static function (array $input) use ($defaultComposer): void {
         'page' => $page,
         'hasMore' => $hasMore,
         'composer' => $composer,
+        'returnPath' => $returnPath,
     ], $status);
 };
 
@@ -245,4 +288,77 @@ $router->post('/posts', static function () use ($renderFeed): void {
 
     flash('success', 'Your post is live.');
     redirect('/#post-' . rawurlencode($postId));
+});
+
+// Add a comment to a post. The Router verifies CSRF before this runs.
+$router->post('/posts/{postId}/comments', static function (array $params) use ($renderFeed): void {
+    $viewerRow = Auth::user();
+    if ($viewerRow === null) {
+        flash('error', 'Log in to comment.');
+        redirect('/login?next=%2F');
+    }
+
+    $postId = (string) ($params['postId'] ?? '');
+    if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iD', $postId) !== 1) {
+        abort(404);
+    }
+
+    $body = input('body');
+    $returnTo = input('return_to');
+    $returnPath = is_safe_path($returnTo) ? $returnTo : '/';
+    $hashPos = strpos($returnPath, '#');
+    if ($hashPos !== false) {
+        $returnPath = substr($returnPath, 0, $hashPos);
+    }
+    if ($returnPath === '') {
+        $returnPath = '/';
+    }
+
+    $renderWithCommentError = static function (string $message, int $status) use (
+        $renderFeed,
+        $viewerRow,
+        $postId,
+        $body,
+        $returnPath
+    ): void {
+        $query = [];
+        parse_str((string) parse_url($returnPath, PHP_URL_QUERY), $query);
+        $renderFeed([
+            'viewerRow' => $viewerRow,
+            'tab' => $query['tab'] ?? 'everyone',
+            'tag' => $query['tag'] ?? '',
+            'page' => $query['page'] ?? '1',
+            'commentForms' => [$postId => ['body' => $body, 'error' => $message]],
+            'openComments' => [$postId => true],
+            'status' => $status,
+        ]);
+    };
+
+    try {
+        $commentId = Comment::create($postId, (string) $viewerRow['id'], $body);
+    } catch (Throwable $e) {
+        error_log('Comment creation failed: ' . $e);
+        $renderWithCommentError("We couldn't post your comment right now. Please try again.", 500);
+        return;
+    }
+
+    if ($commentId === null) {
+        $errors = Comment::errors();
+        if (($errors['form'] ?? '') === 'That post no longer exists.') {
+            abort(404);
+        }
+
+        $status = 422;
+        $message = $errors['body'] ?? $errors['form'] ?? '';
+        if ($message === '') {
+            error_log('Comment creation returned no id without a validation error.');
+            $message = "We couldn't post your comment right now. Please try again.";
+            $status = 500;
+        }
+        $renderWithCommentError($message, $status);
+        return;
+    }
+
+    flash('success', 'Comment posted.');
+    redirect($returnPath . '#post-' . rawurlencode($postId) . '-comments');
 });

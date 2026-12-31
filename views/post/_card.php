@@ -10,8 +10,10 @@
  * @var array{username: string, avatar_url: ?string}|null $viewer
  * @var callable(string): string $initialsOf
  * @var callable(string): int $avatarVariantOf
+ * @var string $returnPath
  */
 $postId = (string) ($post['id'] ?? '');
+$returnPath = is_string($returnPath ?? null) && $returnPath !== '' ? $returnPath : '/';
 $kind = ($post['kind'] ?? 'code') === 'project' ? 'project' : 'code';
 $rawCode = (string) ($post['code'] ?? '');
 $isText = !empty($post['is_text']) || ($kind === 'code' && trim($rawCode) === '');
@@ -193,13 +195,13 @@ $languageLabels = [
         <div class="feed-actions">
             <?php require __DIR__ . '/_reactions.php'; ?>
 
-            <span class="feed-comment-count">
+            <a class="feed-comment-count feed-comment-count-link" href="#post-<?= e($postId) ?>-comments">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
                      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
                     <path d="M21 11.5a8 8 0 0 1-8 8H5l-2 2V11.5a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8z"/>
                 </svg>
                 <?= $commentCount ?> <?= $commentCount === 1 ? 'comment' : 'comments' ?>
-            </span>
+            </a>
         </div>
 
         <?php if ($commentCount > 0 && $latestComment !== null): ?>
@@ -224,5 +226,7 @@ $languageLabels = [
                 </div>
             </div>
         <?php endif; ?>
+
+        <?php require __DIR__ . '/_comments.php'; ?>
     </div>
 </article>

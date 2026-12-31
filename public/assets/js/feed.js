@@ -68,6 +68,29 @@
         updateMode();
     });
 
+    // Open a post's comments when a link or redirect targets its hash.
+
+    function openHashPanel() {
+        if (!window.location.hash || window.location.hash.length < 2) {
+            return;
+        }
+
+        var id;
+        try {
+            id = decodeURIComponent(window.location.hash.slice(1));
+        } catch (error) {
+            return;
+        }
+
+        var target = document.getElementById(id);
+        if (target && target.tagName === 'DETAILS') {
+            target.open = true;
+        }
+    }
+
+    openHashPanel();
+    window.addEventListener('hashchange', openHashPanel);
+
     // Feed code cards: wire Run/Stop to the shared Runner.
 
     var blocks = Array.prototype.slice.call(document.querySelectorAll('[data-run-code]'));
