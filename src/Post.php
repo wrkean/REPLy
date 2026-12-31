@@ -23,6 +23,13 @@ final class Post
     /** Maximum code snippet size in bytes (agreed with the runner module). */
     public const MAX_CODE_BYTES = 20 * 1024;
 
+    /** Project sharing limits. */
+    public const MAX_PROJECT_TITLE_CHARS = 120;
+    public const MAX_PROJECT_DESCRIPTION_CHARS = 2000;
+    public const MAX_PROJECT_LINK_CHARS = 2048;
+    public const MAX_PROJECT_TAGS = 5;
+    public const MAX_TAG_CHARS = 20;
+
     /**
      * The existing posts schema requires a language on every kind='code' row.
      * Text-only posts use this placeholder with an empty code value; the UI
@@ -143,11 +150,98 @@ final class Post
         return is_string($id) && $id !== '' ? $id : null;
     }
 
-    /** @param string[] $tags */
+    /**
+     * Create a project-sharing post. Returns the new post id, or null with errors().
+     *
+     * @param array<int|string, mixed> $tags
+     */
     public static function createProject(string $userId, string $title, string $description, array $tags, string $link): ?string
     {
-        // TODO: validate title/link, insert.
-        return null;
+        self::$errors = [];
+
+        if (!preg_match(self::UUID_PATTERN, $userId)) {
+            self::$errors['form'] = 'Log in to share a project.';
+            return null;
+        }
+
+        $title = str_replace("\n", ' ', self::normalizeText($title));
+        if (str_contains($title, "\0") || !mb_check_encoding($title, 'UTF-8')) {
+            self::$errors['title'] = 'Project title contains invalid characters.';
+        } elseif ($title === '') {
+            self::$errors['title'] = 'Add a project title.';
+        } elseif (mb_strlen($title, 'UTF-8') > self::MAX_PROJECT_TITLE_CHARS) {
+            self::$errors['title'] = 'Keep the project title to ' . number_format(self::MAX_PROJECT_TITLE_CHARS) . ' characters or fewer.';
+        }
+
+        $description = self::normalizeText($description);
+        if (str_contains($description, "\0") || !mb_check_encoding($description, 'UTF-8')) {
+            self::$errors['description'] = 'Project description contains invalid characters.';
+        } elseif (mb_strlen($description, 'UTF-8') > self::MAX_PROJECT_DESCRIPTION_CHARS) {
+            self::$errors['description'] = 'Keep the project description to ' . number_format(self::MAX_PROJECT_DESCRIPTION_CHARS) . ' characters or fewer.';
+        }
+
+        $link = trim($link);
+        if (str_contains($link, "\0") || !mb_check_encoding($link, 'UTF-8')) {
+            self::$errors['link'] = 'Project link contains invalid characters.';
+        } elseif ($link === '') {
+            self::$errors['link'] = 'Add a project link.';
+        } elseif (mb_strlen($link, 'UTF-8') > self::MAX_PROJECT_LINK_CHARS) {
+            self::$errors['link'] = 'Keep the project link to ' . number_format(self::MAX_PROJECT_LINK_CHARS) . ' characters or fewer.';
+        } else {
+            $scheme = strtolower((string) parse_url($link, PHP_URL_SCHEME));
+            $host = parse_url($link, PHP_URL_HOST);
+            if (
+                !in_array($scheme, ['http', 'https'], true)
+                || filter_var($link, FILTER_VALIDATE_URL) === false
+                || !is_string($host)
+                || $host === ''
+            ) {
+                self::$errors['link'] = 'Enter a full http:// or https:// project link.';
+            }
+        }
+
+        $normalizedTags = [];
+        $tagError = null;
+        foreach ($tags as $tag) {
+            if (!is_string($tag)) {
+                $tagError = 'Enter project tags as text.';
+                break;
+            }
+            $tag = ltrim(strtolower(trim($tag)), '#');
+            if ($tag === '') {
+                continue;
+            }
+            if (
+                strlen($tag) > self::MAX_TAG_CHARS
+                || preg_match('/^[a-z0-9_-]{1,' . self::MAX_TAG_CHARS . '}$/D', $tag) !== 1
+            ) {
+                $tagError = 'Tags can use letters, numbers, hyphens, and underscores (up to ' . self::MAX_TAG_CHARS . ' characters).';
+                break;
+            }
+            if (!in_array($tag, $normalizedTags, true)) {
+                $normalizedTags[] = $tag;
+            }
+        }
+        if ($tagError === null && count($normalizedTags) > self::MAX_PROJECT_TAGS) {
+            $tagError = 'Add up to ' . self::MAX_PROJECT_TAGS . ' tags.';
+        }
+        if ($tagError !== null) {
+            self::$errors['tags'] = $tagError;
+        }
+
+        if (self::$errors !== []) {
+            return null;
+        }
+
+        $tagsLiteral = '{' . implode(',', $normalizedTags) . '}';
+        $stmt = Database::connection()->prepare(
+            "insert into posts (user_id, kind, body, code, language, title, description, tags, link)
+             values (?, 'project', '', null, null, ?, ?, ?::text[], ?)
+             returning id"
+        );
+        $stmt->execute([$userId, $title, $description, $tagsLiteral, $link]);
+
+        return self::returnedId($stmt);
     }
 
     public static function find(string $id): ?array

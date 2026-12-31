@@ -14,7 +14,7 @@
  * @var bool $loadError True when the feed could not be loaded from the database.
  * @var int $page Current page number.
  * @var bool $hasMore True when an Older page exists.
- * @var array{post_type: string, body: string, language: string, code: string, errors: array<string, string>} $composer
+ * @var array{post_type: string, body: string, language: string, code: string, title: string, description: string, tags: string, link: string, errors: array<string, string>} $composer
  */
 $initialsOf = static function (string $username): string {
     $clean = preg_replace('/[^A-Za-z0-9]/', '', $username) ?? '';

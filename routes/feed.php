@@ -17,6 +17,10 @@ $defaultComposer = [
     'body' => '',
     'language' => 'javascript',
     'code' => '',
+    'title' => '',
+    'description' => '',
+    'tags' => '',
+    'link' => '',
     'errors' => [],
 ];
 
@@ -214,7 +218,7 @@ $router->get('/', static function () use ($renderFeed): void {
     ]);
 });
 
-// Create a text or code-snippet post. The Router verifies CSRF before this runs.
+// Create a text, code-snippet, or project post. The Router verifies CSRF.
 $router->post('/posts', static function () use ($renderFeed): void {
     $viewerRow = Auth::user();
     if ($viewerRow === null) {
@@ -226,17 +230,25 @@ $router->post('/posts', static function () use ($renderFeed): void {
     $body = input('body');
     $code = input('code');
     $language = input('language');
+    $title = input('title');
+    $description = input('description');
+    $tagsInput = input('tags');
+    $link = input('link');
 
     $composer = [
-        'post_type' => in_array($postType, ['text', 'code'], true) ? $postType : 'text',
+        'post_type' => in_array($postType, ['text', 'code', 'project'], true) ? $postType : 'text',
         'body' => $body,
         'language' => $language,
         'code' => $code,
+        'title' => $title,
+        'description' => $description,
+        'tags' => $tagsInput,
+        'link' => $link,
         'errors' => [],
     ];
 
-    if (!in_array($postType, ['text', 'code'], true)) {
-        $composer['errors']['post_type'] = 'Choose a text post or a code snippet.';
+    if (!in_array($postType, ['text', 'code', 'project'], true)) {
+        $composer['errors']['post_type'] = 'Choose a text post, code snippet, or project.';
         $renderFeed([
             'viewerRow' => $viewerRow,
             'tab' => 'everyone',
@@ -251,9 +263,14 @@ $router->post('/posts', static function () use ($renderFeed): void {
     $userId = (string) $viewerRow['id'];
 
     try {
-        $postId = $postType === 'text'
-            ? Post::createText($userId, $body)
-            : Post::createCode($userId, $body, $code, $language);
+        if ($postType === 'project') {
+            $tags = preg_split('/[\s,]+/', trim($tagsInput), -1, PREG_SPLIT_NO_EMPTY);
+            $postId = Post::createProject($userId, $title, $description, $tags === false ? [] : $tags, $link);
+        } elseif ($postType === 'text') {
+            $postId = Post::createText($userId, $body);
+        } else {
+            $postId = Post::createCode($userId, $body, $code, $language);
+        }
     } catch (Throwable $e) {
         error_log('Post creation failed: ' . $e);
         $composer['errors']['form'] = "We couldn't publish your post right now. Please try again.";
@@ -288,7 +305,7 @@ $router->post('/posts', static function () use ($renderFeed): void {
         return;
     }
 
-    flash('success', 'Your post is live.');
+    flash('success', $postType === 'project' ? 'Your project is live.' : 'Your post is live.');
     redirect('/#post-' . rawurlencode($postId));
 });
 

@@ -1,7 +1,7 @@
 /**
  * REPLy feed interactions (Member 2).
  *
- * - Switches the composer between text and code-snippet modes.
+ * - Switches the composer between text, code-snippet, and project modes.
  * - Wires feed Run/Stop controls to the shared in-browser Runner.
  *
  * Code execution stays entirely client-side in the existing sandbox; this
@@ -17,13 +17,17 @@
         return encoder.encode(String(text)).length;
     }
 
-    // Composer: text vs code snippet fields, and code byte counter.
+    // Composer: text, code snippet, and project fields, plus code byte counter.
 
     document.querySelectorAll('[data-composer-form]').forEach(function (form) {
         var body = form.querySelector('[data-composer-body]');
+        var bodyWrap = form.querySelector('[data-composer-body-wrap]');
         var codePanel = form.querySelector('[data-composer-panel="code"]');
         var codeInput = form.querySelector('[data-composer-code]');
         var codeSize = form.querySelector('[data-code-size]');
+        var projectPanel = form.querySelector('[data-composer-panel="project"]');
+        var titleInput = form.querySelector('[data-composer-title]');
+        var linkInput = form.querySelector('[data-composer-link]');
         var radios = form.querySelectorAll('input[name="post_type"]');
 
         function currentType() {
@@ -41,19 +45,33 @@
         }
 
         function updateMode() {
-            var codeMode = currentType() === 'code';
+            var type = currentType();
+            var codeMode = type === 'code';
+            var projectMode = type === 'project';
 
             if (codePanel) {
                 codePanel.hidden = !codeMode;
             }
+            if (projectPanel) {
+                projectPanel.hidden = !projectMode;
+            }
+            if (bodyWrap) {
+                bodyWrap.hidden = projectMode;
+            }
             if (body) {
-                body.required = !codeMode;
+                body.required = type === 'text';
                 body.placeholder = codeMode
                     ? 'Explain what your code does (optional)...'
                     : 'Ask a programming question, share a tip, or start a discussion...';
             }
             if (codeInput) {
                 codeInput.required = codeMode;
+            }
+            if (titleInput) {
+                titleInput.required = projectMode;
+            }
+            if (linkInput) {
+                linkInput.required = projectMode;
             }
             updateSize();
         }
