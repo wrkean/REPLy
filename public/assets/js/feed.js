@@ -3,6 +3,7 @@
  *
  * - Switches the composer between text, code-snippet, and project modes.
  * - Points the delete confirmation modal at the chosen own post.
+ * - Copies snippets, shows submit/run loading states, and wires Run/Stop.
  * - Wires feed Run/Stop controls to the shared in-browser Runner.
  *
  * Code execution stays entirely client-side in the existing sandbox; this
@@ -59,6 +60,10 @@
             if (bodyWrap) {
                 bodyWrap.hidden = projectMode;
             }
+            var composer = form.closest('.feed-composer');
+            if (composer) {
+                composer.classList.toggle('feed-composer--project', projectMode);
+            }
             if (body) {
                 body.required = type === 'text';
                 body.placeholder = codeMode
@@ -85,6 +90,101 @@
         }
 
         updateMode();
+    });
+
+    // Submit feedback: prevent double posts and show a brief loading label.
+
+    var submitForms = Array.prototype.slice.call(
+        document.querySelectorAll('[data-composer-form], .feed-comment-form')
+    );
+
+    submitForms.forEach(function (form) {
+        var button = form.querySelector('button[type="submit"]');
+        if (!button) {
+            return;
+        }
+        var originalLabel = button.textContent;
+
+        function resetSubmit() {
+            if (form.getAttribute('data-submitting') !== '1') {
+                return;
+            }
+            form.removeAttribute('data-submitting');
+            form.removeAttribute('aria-busy');
+            form.classList.remove('is-submitting');
+            button.disabled = false;
+            button.classList.remove('is-loading');
+            button.textContent = originalLabel;
+        }
+
+        form.addEventListener('submit', function (event) {
+            if (form.getAttribute('data-submitting') === '1') {
+                event.preventDefault();
+                return;
+            }
+            form.setAttribute('data-submitting', '1');
+            form.setAttribute('aria-busy', 'true');
+            form.classList.add('is-submitting');
+            button.disabled = true;
+            button.classList.add('is-loading');
+            button.textContent = 'Posting...';
+        });
+
+        window.addEventListener('pageshow', resetSubmit);
+    });
+
+    // Copy snippet: uses the clipboard when available, with a plain fallback.
+
+    function copyText(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            return navigator.clipboard.writeText(text).then(function () {
+                return true;
+            }).catch(function () {
+                return fallbackCopy(text);
+            });
+        }
+        return Promise.resolve(fallbackCopy(text));
+    }
+
+    function fallbackCopy(text) {
+        var area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        var copied = false;
+        try {
+            copied = document.execCommand('copy');
+        } catch (error) {
+            copied = false;
+        }
+        document.body.removeChild(area);
+        return copied;
+    }
+
+    document.querySelectorAll('[data-copy-code]').forEach(function (button) {
+        var block = button.closest('.feed-code');
+        var code = block ? (block.getAttribute('data-code') || '') : '';
+        var label = button.querySelector('[data-copy-label]');
+        var timer = null;
+
+        button.addEventListener('click', function () {
+            copyText(code).then(function (copied) {
+                if (label) {
+                    label.textContent = copied ? 'Copied' : 'Copy failed';
+                }
+                button.classList.toggle('is-copied', copied);
+                window.clearTimeout(timer);
+                timer = window.setTimeout(function () {
+                    if (label) {
+                        label.textContent = 'Copy';
+                    }
+                    button.classList.remove('is-copied');
+                }, 1600);
+            });
+        });
     });
 
     // Delete confirmation modal: target the own post that opened it.
@@ -179,9 +279,16 @@
         var language = block.getAttribute('data-language') || '';
         var code = block.getAttribute('data-code') || '';
 
-        function setState(label) {
+        function setState(label, key) {
             if (state) {
                 state.textContent = label;
+            }
+            if (panel) {
+                if (key) {
+                    panel.setAttribute('data-run-status', key);
+                } else {
+                    panel.removeAttribute('data-run-status');
+                }
             }
         }
 
@@ -195,7 +302,7 @@
             setState('');
 
             if (byteLength(code) > MAX_CODE_BYTES) {
-                setState('Error');
+                setState('Error', 'error');
                 output.textContent = 'Snippet is larger than 20 KB.';
                 return;
             }
@@ -209,23 +316,23 @@
                     output: output,
                     onState: function (next) {
                         if (next === 'loading') {
-                            setState('Loading engine...');
+                            setState('Loading engine...', 'loading');
                         } else if (next === 'running') {
-                            setState('Running...');
+                            setState('Running...', 'running');
                         } else if (next === 'timedout') {
-                            setState('Timed out after 5 s');
+                            setState('Timed out after 5 s', 'timedout');
                             output.appendChild(document.createTextNode('\n[stopped after 5 s]\n'));
                         } else if (next === 'stopped') {
-                            setState('Stopped');
+                            setState('Stopped', 'stopped');
                             output.appendChild(document.createTextNode('\n[stopped]\n'));
                         } else if (next === 'done') {
-                            setState('Done');
+                            setState('Done', 'done');
                         }
                     },
                 });
             } catch (error) {
                 output.textContent = String(error && error.message ? error.message : error);
-                setState('Error');
+                setState('Error', 'error');
             } finally {
                 setBusy(false, null);
             }

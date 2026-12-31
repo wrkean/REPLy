@@ -42,7 +42,7 @@ $bodyPlaceholder = $postType === 'code'
     ? 'Explain what your code does (optional)...'
     : 'Ask a programming question, share a tip, or start a discussion...';
 ?>
-<section class="card feed-composer" id="composer" aria-labelledby="composer-title">
+<section class="card feed-composer<?= $viewer === null ? ' feed-composer--guest' : '' ?><?= $postType === 'project' ? ' feed-composer--project' : '' ?>" id="composer" aria-labelledby="composer-title">
     <div class="card-body">
         <?php if ($viewer !== null): ?>
             <?php
@@ -109,9 +109,9 @@ $bodyPlaceholder = $postType === 'code'
                                 <?php endif; ?>
                             </div>
                             <div>
-                                <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                                <div class="feed-composer-label-row">
                                     <label class="form-label mb-0" for="composer-code-input">Code</label>
-                                    <span class="small text-secondary" data-code-size aria-live="polite">0 B / 20 KB</span>
+                                    <span class="feed-composer-size" data-code-size aria-live="polite">0 B / 20 KB</span>
                                 </div>
                                 <textarea class="form-control feed-code-input<?= $codeError !== '' ? ' is-invalid' : '' ?>"
                                           id="composer-code-input" name="code" rows="6" spellcheck="false"
@@ -182,8 +182,8 @@ $bodyPlaceholder = $postType === 'code'
                             </div>
                         </div>
 
-                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3">
-                            <span class="small text-secondary">Posts are public.</span>
+                        <div class="feed-composer-footer">
+                            <span class="feed-composer-note">Posts are public.</span>
                             <button class="btn btn-sm btn-dark feed-composer-submit" type="submit">Post</button>
                         </div>
                     </div>

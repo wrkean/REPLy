@@ -16,6 +16,8 @@ $returnPath = is_string($returnPath ?? null) && $returnPath !== '' ? $returnPath
 $kind = ($post['kind'] ?? 'code') === 'project' ? 'project' : 'code';
 $rawCode = (string) ($post['code'] ?? '');
 $isText = !empty($post['is_text']) || ($kind === 'code' && trim($rawCode) === '');
+$typeClass = $kind === 'project' ? 'project' : ($isText ? 'text' : 'code');
+$typeLabel = $typeClass === 'project' ? 'Project' : ($typeClass === 'text' ? 'Text' : 'Code');
 $author = is_array($post['author'] ?? null) ? $post['author'] : [];
 $authorId = (string) ($author['id'] ?? '');
 $authorUsername = (string) ($author['username'] ?? 'unknown');
@@ -35,9 +37,9 @@ $languageLabels = [
     'php' => 'PHP',
 ];
 ?>
-<article class="card feed-post" id="post-<?= e($postId) ?>" aria-labelledby="post-<?= e($postId) ?>-author">
+<article class="card feed-post" id="post-<?= e($postId) ?>" data-kind="<?= e($typeClass) ?>" aria-labelledby="post-<?= e($postId) ?>-author">
     <div class="card-body">
-        <header class="d-flex align-items-start gap-3">
+        <header class="d-flex align-items-start gap-3 feed-post-header">
             <?php if (is_string($authorAvatarUrl) && $authorAvatarUrl !== ''): ?>
                 <img class="feed-avatar feed-avatar--img" src="<?= e($authorAvatarUrl) ?>" alt="" width="44" height="44" loading="lazy">
             <?php else: ?>
@@ -45,19 +47,34 @@ $languageLabels = [
             <?php endif; ?>
 
             <div class="flex-grow-1 feed-min-0">
-                <div class="d-flex flex-wrap align-items-center gap-2">
-                    <span class="fw-semibold" id="post-<?= e($postId) ?>-author">@<?= e($authorUsername) ?></span>
-                    <span class="text-secondary" aria-hidden="true">&middot;</span>
+                <div class="feed-post-heading">
+                    <span class="feed-post-author" id="post-<?= e($postId) ?>-author">@<?= e($authorUsername) ?></span>
+                </div>
+                <div class="feed-post-meta-row">
                     <time class="feed-post-meta" datetime="<?= e($createdAt) ?>"<?= $timeTitle !== '' ? ' title="' . e($timeTitle) . '"' : '' ?>><?= e($timeLabel) ?></time>
-                    <?php if ($isText): ?>
-                        <span class="badge rounded-pill text-bg-light border fw-medium">Text</span>
-                    <?php elseif ($kind === 'project'): ?>
-                        <span class="badge rounded-pill text-bg-light border fw-medium">Project</span>
+                    <span class="feed-kind feed-kind--<?= e($typeClass) ?>">
+                        <?php if ($typeClass === 'code'): ?>
+                            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                <path d="m5.5 4.5-3 3.5 3 3.5"/>
+                                <path d="m10.5 4.5 3 3.5-3 3.5"/>
+                            </svg>
+                        <?php elseif ($typeClass === 'project'): ?>
+                            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                <path d="M2 4.8A1.8 1.8 0 0 1 3.8 3h2.7l1.5 1.5h4.2A1.8 1.8 0 0 1 14 6.3v4.9A1.8 1.8 0 0 1 12.2 13H3.8A1.8 1.8 0 0 1 2 11.2z"/>
+                            </svg>
+                        <?php else: ?>
+                            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true" focusable="false">
+                                <path d="M3 4.5h10"/>
+                                <path d="M3 8h10"/>
+                                <path d="M3 11.5h6"/>
+                            </svg>
+                        <?php endif; ?>
+                        <span><?= e($typeLabel) ?></span>
+                    </span>
+                    <?php if ($isOwn): ?>
+                        <span class="feed-own-label">Your post</span>
                     <?php endif; ?>
                 </div>
-                <?php if ($isOwn): ?>
-                    <div class="feed-post-meta">Your post</div>
-                <?php endif; ?>
             </div>
 
             <div class="d-flex align-items-center gap-1 flex-shrink-0">
@@ -67,12 +84,12 @@ $languageLabels = [
                             <?= csrf_field() ?>
                             <input type="hidden" name="action" value="<?= $isFollowing ? 'unfollow' : 'follow' ?>">
                             <input type="hidden" name="return_to" value="<?= e($returnPath) ?>">
-                            <button class="btn btn-sm <?= $isFollowing ? 'btn-outline-dark' : 'btn-outline-secondary' ?> feed-follow-btn" type="submit"
+                            <button class="btn btn-sm <?= $isFollowing ? 'btn-outline-secondary' : 'btn-dark' ?> feed-follow-btn" type="submit"
                                     aria-label="<?= e(($isFollowing ? 'Unfollow @' : 'Follow @') . $authorUsername) ?>"
                                     title="<?= e($isFollowing ? 'Unfollow @' . $authorUsername : 'Follow @' . $authorUsername) ?>"><?= $isFollowing ? 'Following' : 'Follow' ?></button>
                         </form>
                     <?php else: ?>
-                        <a class="btn btn-sm btn-outline-secondary feed-follow-btn" href="/login?next=<?= e(rawurlencode('/#post-' . $postId)) ?>">Follow</a>
+                        <a class="btn btn-sm btn-outline-dark feed-follow-btn" href="/login?next=<?= e(rawurlencode('/#post-' . $postId)) ?>">Follow</a>
                     <?php endif; ?>
                 <?php endif; ?>
 
@@ -107,9 +124,9 @@ $languageLabels = [
             </div>
         </header>
 
-        <div class="feed-post-content mt-3">
+        <div class="feed-post-content">
             <?php if ($body !== ''): ?>
-                <p class="feed-post-body<?= $isText ? ' mb-0' : ' mb-3' ?>"><?= nl2br(e($body)) ?></p>
+                <p class="feed-post-body"><?= nl2br(e($body)) ?></p>
             <?php endif; ?>
 
             <?php if ($kind === 'code' && !$isText): ?>
@@ -120,18 +137,32 @@ $languageLabels = [
                 $code = rtrim($rawCode, "\r\n");
                 $codeLines = preg_split('/\R/u', $code) ?: [];
                 $previewLimit = 12;
-                $remainingLines = max(0, count($codeLines) - $previewLimit);
-                $previewCode = implode("\n", array_slice($codeLines, 0, $previewLimit));
+                $totalLines = count($codeLines);
+                $remainingLines = max(0, $totalLines - $previewLimit);
+                $previewLines = array_slice($codeLines, 0, $previewLimit);
+                $previewCode = implode("\n", $previewLines);
                 ?>
                 <div class="feed-code"<?= $viewer !== null ? ' data-run-code data-language="' . e($language) . '" data-code="' . e($code) . '"' : '' ?>>
                     <div class="feed-code-head">
-                        <span class="feed-lang feed-lang--<?= e($languageClass) ?>">
-                            <span class="feed-lang-dot" aria-hidden="true"></span>
-                            <?= e($languageLabel) ?>
+                        <span class="feed-code-meta">
+                            <span class="feed-lang feed-lang--<?= e($languageClass) ?>">
+                                <span class="feed-lang-dot" aria-hidden="true"></span>
+                                <?= e($languageLabel) ?>
+                            </span>
+                            <span class="feed-code-linecount"><?= $totalLines ?> <?= $totalLines === 1 ? 'line' : 'lines' ?></span>
                         </span>
 
                         <div class="feed-run-actions">
                             <?php if ($viewer !== null): ?>
+                                <button class="feed-run-btn feed-run-btn--ghost feed-copy-btn" type="button" data-copy-code
+                                        aria-label="<?= e('Copy ' . $languageLabel . ' snippet by @' . $authorUsername) ?>">
+                                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
+                                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                        <rect x="5.5" y="5.5" width="7.5" height="7.5" rx="1.2"/>
+                                        <path d="M10.5 5.5V4.2A1.2 1.2 0 0 0 9.3 3H4.2A1.2 1.2 0 0 0 3 4.2v5.1a1.2 1.2 0 0 0 1.2 1.2h1.3"/>
+                                    </svg>
+                                    <span data-copy-label>Copy</span>
+                                </button>
                                 <button class="feed-run-btn" type="button" data-run-btn
                                         aria-label="<?= e('Run ' . $languageLabel . ' snippet by @' . $authorUsername) ?>">
                                     <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false">
@@ -149,7 +180,12 @@ $languageLabels = [
                         </div>
                     </div>
 
-                    <pre class="feed-code-pre"><code><?= e($previewCode) ?></code></pre>
+                    <div class="feed-code-body">
+                        <?php if ($previewLines !== []): ?>
+                            <pre class="feed-code-gutter" aria-hidden="true"><?= e(implode("\n", range(1, count($previewLines)))) ?></pre>
+                        <?php endif; ?>
+                        <pre class="feed-code-pre"><code><?= e($previewCode) ?></code></pre>
+                    </div>
 
                     <?php if ($remainingLines > 0): ?>
                         <div class="feed-code-more">
@@ -175,7 +211,15 @@ $languageLabels = [
                 $hasSafeLink = preg_match('#^https?://#i', $link) === 1;
                 ?>
                 <div class="feed-project">
-                    <h2 class="feed-project-title"><?= e($title) ?></h2>
+                    <div class="feed-project-top">
+                        <span class="feed-project-icon" aria-hidden="true">
+                            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
+                                 stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                                <path d="M2 4.8A1.8 1.8 0 0 1 3.8 3h2.7l1.5 1.5h4.2A1.8 1.8 0 0 1 14 6.3v4.9A1.8 1.8 0 0 1 12.2 13H3.8A1.8 1.8 0 0 1 2 11.2z"/>
+                            </svg>
+                        </span>
+                        <h2 class="feed-project-title"><?= e($title) ?></h2>
+                    </div>
 
                     <?php if ($description !== ''): ?>
                         <p class="feed-project-description"><?= nl2br(e($description)) ?></p>
@@ -200,6 +244,7 @@ $languageLabels = [
                                 <path d="M6 3.5h6.5V10"/>
                                 <path d="M12.5 3.5 5 11"/>
                             </svg>
+                            <span class="visually-hidden">(opens in a new tab)</span>
                         </a>
                     <?php endif; ?>
                 </div>

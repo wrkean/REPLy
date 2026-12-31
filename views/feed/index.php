@@ -50,11 +50,9 @@ $pageUrl = static function (int $number) use ($pageQuery): string {
         <?php require __DIR__ . '/_sidebar-left.php'; ?>
 
         <section class="col-12 col-lg-10 col-xl-7 feed-main" aria-labelledby="feed-heading">
-            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
-                <div>
-                    <h1 class="h3 fw-bold mb-1" id="feed-heading">Community feed</h1>
-                    <p class="text-secondary mb-0">Questions, runnable snippets, and projects from the REPLy community.</p>
-                </div>
+            <div class="feed-page-header">
+                <h1 class="h3 fw-bold feed-title mb-1" id="feed-heading">Community feed</h1>
+                <p class="feed-subtitle text-secondary mb-0">Questions, runnable snippets, and projects from the REPLy community.</p>
             </div>
 
             <div class="feed-preview-notice mb-3" role="note">
@@ -64,7 +62,7 @@ $pageUrl = static function (int $number) use ($pageQuery): string {
                     <path d="M12 11v5"/>
                     <path d="M12 7.5h.01"/>
                 </svg>
-                <span>
+                <span class="feed-preview-notice-text">
                     <strong>Live feed</strong> &mdash; posts load from the database. Posting, Run, comments,
                     reactions, follows, and post deletion are connected.
                 </span>
@@ -85,9 +83,18 @@ $pageUrl = static function (int $number) use ($pageQuery): string {
             <?php endif; ?>
 
             <?php if ($loadError): ?>
-                <div class="alert alert-danger" role="alert">
-                    <h2 class="h6 fw-bold alert-heading">We couldn&rsquo;t load the feed</h2>
-                    <p class="mb-0 small">Something went wrong while reading posts. Please try again in a moment.</p>
+                <div class="feed-state feed-state--error" role="alert">
+                    <div class="feed-state-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                             stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                            <path d="M12 4 3.5 19h17z"/>
+                            <path d="M12 9.5v4.5"/>
+                            <path d="M12 16.5h.01"/>
+                        </svg>
+                    </div>
+                    <h2 class="h5 fw-bold">We couldn&rsquo;t load the feed</h2>
+                    <p>Something went wrong while reading posts. Please try again in a moment.</p>
+                    <a class="btn btn-sm btn-dark" href="<?= e($pageUrl($page)) ?>">Try again</a>
                 </div>
             <?php else: ?>
                 <?php require __DIR__ . '/_composer.php'; ?>
@@ -99,7 +106,7 @@ $pageUrl = static function (int $number) use ($pageQuery): string {
                         <?php endforeach; ?>
                     <?php else: ?>
                         <div class="feed-empty">
-                            <div class="card-body px-3 py-5 text-center">
+                            <div class="feed-empty-body">
                                 <div class="feed-empty-icon" aria-hidden="true">
                                     <?php if ($showFollowingPrompt || ($activeTab === 'following' && $isLoggedIn)): ?>
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
@@ -108,6 +115,12 @@ $pageUrl = static function (int $number) use ($pageQuery): string {
                                             <path d="M3.5 20c.4-3.2 2.4-5 5.5-5s5.1 1.8 5.5 5"/>
                                             <path d="M16 5.5a3 3 0 0 1 0 5.8"/>
                                             <path d="M17.5 15.2c1.7.6 2.7 2.1 3 4.3"/>
+                                        </svg>
+                                    <?php elseif ($activeTag !== ''): ?>
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                             stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                                            <path d="M4 10.5V5.5A1.5 1.5 0 0 1 5.5 4h5l9 9-8 8z"/>
+                                            <circle cx="8" cy="8" r="1.2"/>
                                         </svg>
                                     <?php else: ?>
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
@@ -120,28 +133,28 @@ $pageUrl = static function (int $number) use ($pageQuery): string {
                                 </div>
 
                                 <?php if ($showFollowingPrompt): ?>
-                                    <h2 class="h5 fw-bold">Follow developers to build your feed</h2>
-                                    <p class="text-secondary mb-3">
+                                    <h2 class="feed-empty-title">Follow developers to build your feed</h2>
+                                    <p class="feed-empty-copy">
                                         Log in to follow people and see their latest snippets and projects here.
                                     </p>
                                     <a class="btn btn-sm btn-dark" href="/login?next=<?= e(rawurlencode('/?tab=following')) ?>">Log in to follow</a>
                                 <?php elseif ($activeTab === 'following' && $isLoggedIn && $page === 1): ?>
-                                    <h2 class="h5 fw-bold">No posts from people you follow yet</h2>
-                                    <p class="text-secondary mb-3">
+                                    <h2 class="feed-empty-title">No posts from people you follow yet</h2>
+                                    <p class="feed-empty-copy">
                                         When you follow other developers, their snippets and projects will show up here.
                                     </p>
                                     <a class="btn btn-sm btn-dark" href="/">Browse everyone</a>
                                 <?php elseif ($activeTag !== ''): ?>
-                                    <h2 class="h5 fw-bold">No projects tagged #<?= e($activeTag) ?> yet</h2>
-                                    <p class="text-secondary mb-3">Try another tag or browse the full feed.</p>
+                                    <h2 class="feed-empty-title">No projects tagged #<?= e($activeTag) ?> yet</h2>
+                                    <p class="feed-empty-copy">Try another tag or browse the full feed.</p>
                                     <a class="btn btn-sm btn-dark" href="/">Browse all posts</a>
                                 <?php elseif ($page > 1): ?>
-                                    <h2 class="h5 fw-bold">No more posts</h2>
-                                    <p class="text-secondary mb-3">You have reached the end of the feed.</p>
+                                    <h2 class="feed-empty-title">No more posts</h2>
+                                    <p class="feed-empty-copy">You have reached the end of the feed.</p>
                                     <a class="btn btn-sm btn-dark" href="<?= e($pageUrl(1)) ?>">Back to latest posts</a>
                                 <?php else: ?>
-                                    <h2 class="h5 fw-bold">Nothing here yet</h2>
-                                    <p class="text-secondary mb-3">Be the first to share a question, runnable snippet, or project with the community.</p>
+                                    <h2 class="feed-empty-title">Nothing here yet</h2>
+                                    <p class="feed-empty-copy">Be the first to share a question, runnable snippet, or project with the community.</p>
                                     <?php if ($isLoggedIn): ?>
                                         <a class="btn btn-sm btn-dark" href="#composer">Share a post</a>
                                     <?php else: ?>
@@ -154,7 +167,7 @@ $pageUrl = static function (int $number) use ($pageQuery): string {
                 </div>
 
                 <?php if ($posts !== [] && ($page > 1 || $hasMore)): ?>
-                    <nav class="d-flex justify-content-center mt-4" aria-label="Feed pagination">
+                    <nav class="feed-pagination d-flex justify-content-center mt-4" aria-label="Feed pagination">
                         <ul class="pagination pagination-sm mb-0">
                             <li class="page-item<?= $page <= 1 ? ' disabled' : '' ?>">
                                 <?php if ($page > 1): ?>
@@ -195,7 +208,7 @@ $pageUrl = static function (int $number) use ($pageQuery): string {
 <?php if ($hasOwnPost && $isLoggedIn): ?>
     <div class="modal fade" id="deletePostModal" tabindex="-1" aria-labelledby="deletePostModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content rounded-4 border-0">
+            <div class="modal-content rounded-4 border-0 feed-modal-content">
                 <form method="post" action="" data-delete-form>
                     <?= csrf_field() ?>
                     <input type="hidden" name="return_to" value="<?= e($returnPath ?? '/') ?>">
