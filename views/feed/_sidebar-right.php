@@ -13,7 +13,7 @@
                 <h2 class="h6 fw-bold mb-0" id="feed-about-title">About REPLy</h2>
             </div>
             <p class="small text-secondary mb-3">
-                A community for developers who share runnable snippets and the projects they are building.
+                A community for developers who share questions, runnable snippets, and the projects they are building.
             </p>
             <ul class="feed-facts">
                 <li class="feed-fact">
@@ -49,7 +49,7 @@
         <section class="feed-side-card" aria-labelledby="feed-how-title">
             <h2 class="feed-side-title" id="feed-how-title">How it works</h2>
             <ol class="feed-steps">
-                <li class="feed-step">Share a runnable snippet or the project you are building.</li>
+                <li class="feed-step">Share a question, a runnable snippet, or the project you are building.</li>
                 <li class="feed-step">Press Run to try a snippet in your browser.</li>
                 <li class="feed-step">React, comment, and follow developers you want to keep up with.</li>
             </ol>

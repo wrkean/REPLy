@@ -14,6 +14,7 @@
  * @var bool $loadError True when the feed could not be loaded from the database.
  * @var int $page Current page number.
  * @var bool $hasMore True when an Older page exists.
+ * @var array{post_type: string, body: string, language: string, code: string, errors: array<string, string>} $composer
  */
 $initialsOf = static function (string $username): string {
     $clean = preg_replace('/[^A-Za-z0-9]/', '', $username) ?? '';
@@ -51,7 +52,7 @@ $pageUrl = static function (int $number) use ($pageQuery): string {
             <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
                 <div>
                     <h1 class="h3 fw-bold mb-1" id="feed-heading">Community feed</h1>
-                    <p class="text-secondary mb-0">Runnable snippets and projects from the REPLy community.</p>
+                    <p class="text-secondary mb-0">Questions, runnable snippets, and projects from the REPLy community.</p>
                 </div>
             </div>
 
@@ -63,8 +64,8 @@ $pageUrl = static function (int $number) use ($pageQuery): string {
                     <path d="M12 7.5h.01"/>
                 </svg>
                 <span>
-                    <strong>Live feed</strong> &mdash; posts load from the database. Posting, reactions,
-                    comments, follows, and deletion are not connected yet.
+                    <strong>Live feed</strong> &mdash; posts load from the database. Posting and Run are
+                    connected; reactions, comments, follows, and deletion are not connected yet.
                 </span>
             </div>
 
@@ -139,7 +140,7 @@ $pageUrl = static function (int $number) use ($pageQuery): string {
                                     <a class="btn btn-sm btn-dark" href="<?= e($pageUrl(1)) ?>">Back to latest posts</a>
                                 <?php else: ?>
                                     <h2 class="h5 fw-bold">Nothing here yet</h2>
-                                    <p class="text-secondary mb-3">Be the first to share a runnable snippet or project with the community.</p>
+                                    <p class="text-secondary mb-3">Be the first to share a question, runnable snippet, or project with the community.</p>
                                     <?php if ($isLoggedIn): ?>
                                         <a class="btn btn-sm btn-dark" href="#composer">Share a post</a>
                                     <?php else: ?>
@@ -182,6 +183,11 @@ $pageUrl = static function (int $number) use ($pageQuery): string {
         <?php require __DIR__ . '/_sidebar-right.php'; ?>
     </div>
 </div>
+
+<?php if ($isLoggedIn && !$loadError): ?>
+    <script src="/assets/js/runner.js"></script>
+    <script src="/assets/js/feed.js"></script>
+<?php endif; ?>
 
 <?php if ($hasOwnPost && $isLoggedIn): ?>
     <div class="modal fade" id="deletePostModal" tabindex="-1" aria-labelledby="deletePostModalLabel" aria-hidden="true">

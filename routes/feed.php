@@ -9,9 +9,16 @@ use Reply\View;
 
 /** @var Router $router */
 
-// Feed route: posts, reactions, comments, and follows are read through Post.
-$router->get('/', static function (): void {
-    $viewerRow = Auth::user();
+$defaultComposer = [
+    'post_type' => 'text',
+    'body' => '',
+    'language' => 'javascript',
+    'code' => '',
+    'errors' => [],
+];
+
+$renderFeed = static function (array $input) use ($defaultComposer): void {
+    $viewerRow = is_array($input['viewerRow'] ?? null) ? $input['viewerRow'] : null;
     $viewer = null;
     $viewerId = null;
     if ($viewerRow !== null) {
@@ -22,13 +29,13 @@ $router->get('/', static function (): void {
         ];
     }
 
-    $rawTab = $_GET['tab'] ?? 'everyone';
+    $rawTab = $input['tab'] ?? 'everyone';
     $activeTab = is_string($rawTab) && in_array($rawTab, ['everyone', 'following', 'projects'], true)
         ? $rawTab
         : 'everyone';
 
-    $rawTag = $_GET['tag'] ?? '';
     $activeTag = '';
+    $rawTag = $input['tag'] ?? '';
     if (is_string($rawTag)) {
         $candidate = strtolower(ltrim(trim($rawTag), '#'));
         if (preg_match('/^[a-z0-9_-]{1,20}$/', $candidate) === 1) {
@@ -36,10 +43,18 @@ $router->get('/', static function (): void {
         }
     }
 
-    $rawPage = $_GET['page'] ?? '1';
+    $rawPage = $input['page'] ?? '1';
     $page = 1;
     if (is_string($rawPage) && preg_match('/^[1-9][0-9]{0,5}$/', $rawPage) === 1) {
         $page = (int) $rawPage;
+    }
+
+    $composer = array_replace(
+        $defaultComposer,
+        is_array($input['composer'] ?? null) ? $input['composer'] : []
+    );
+    if (!is_array($composer['errors'])) {
+        $composer['errors'] = [];
     }
 
     $filter = $activeTag !== '' ? 'everyone' : $activeTab;
@@ -125,6 +140,8 @@ $router->get('/', static function (): void {
         ? 'projects'
         : ($activeTab === 'following' ? 'following' : 'feed');
 
+    $status = $loadError ? 500 : max(200, (int) ($input['status'] ?? 200));
+
     View::render('feed/index', [
         'title' => 'Feed',
         'viewer' => $viewer,
@@ -138,5 +155,94 @@ $router->get('/', static function (): void {
         'loadError' => $loadError,
         'page' => $page,
         'hasMore' => $hasMore,
-    ], $loadError ? 500 : 200);
+        'composer' => $composer,
+    ], $status);
+};
+
+// Feed route: posts, reactions, comments, and follows are read through Post.
+$router->get('/', static function () use ($renderFeed): void {
+    $renderFeed([
+        'viewerRow' => Auth::user(),
+        'tab' => $_GET['tab'] ?? 'everyone',
+        'tag' => $_GET['tag'] ?? '',
+        'page' => $_GET['page'] ?? '1',
+    ]);
+});
+
+// Create a text or code-snippet post. The Router verifies CSRF before this runs.
+$router->post('/posts', static function () use ($renderFeed): void {
+    $viewerRow = Auth::user();
+    if ($viewerRow === null) {
+        flash('error', 'Log in to share a post.');
+        redirect('/login?next=%2F');
+    }
+
+    $postType = input('post_type');
+    $body = input('body');
+    $code = input('code');
+    $language = input('language');
+
+    $composer = [
+        'post_type' => in_array($postType, ['text', 'code'], true) ? $postType : 'text',
+        'body' => $body,
+        'language' => $language,
+        'code' => $code,
+        'errors' => [],
+    ];
+
+    if (!in_array($postType, ['text', 'code'], true)) {
+        $composer['errors']['post_type'] = 'Choose a text post or a code snippet.';
+        $renderFeed([
+            'viewerRow' => $viewerRow,
+            'tab' => 'everyone',
+            'tag' => '',
+            'page' => '1',
+            'composer' => $composer,
+            'status' => 422,
+        ]);
+        return;
+    }
+
+    $userId = (string) $viewerRow['id'];
+
+    try {
+        $postId = $postType === 'text'
+            ? Post::createText($userId, $body)
+            : Post::createCode($userId, $body, $code, $language);
+    } catch (Throwable $e) {
+        error_log('Post creation failed: ' . $e);
+        $composer['errors']['form'] = "We couldn't publish your post right now. Please try again.";
+        $renderFeed([
+            'viewerRow' => $viewerRow,
+            'tab' => 'everyone',
+            'tag' => '',
+            'page' => '1',
+            'composer' => $composer,
+            'status' => 500,
+        ]);
+        return;
+    }
+
+    if ($postId === null) {
+        $errors = Post::errors();
+        $status = 422;
+        if ($errors === []) {
+            error_log('Post creation returned no id without a validation error.');
+            $errors['form'] = "We couldn't publish your post right now. Please try again.";
+            $status = 500;
+        }
+        $composer['errors'] = $errors;
+        $renderFeed([
+            'viewerRow' => $viewerRow,
+            'tab' => 'everyone',
+            'tag' => '',
+            'page' => '1',
+            'composer' => $composer,
+            'status' => $status,
+        ]);
+        return;
+    }
+
+    flash('success', 'Your post is live.');
+    redirect('/#post-' . rawurlencode($postId));
 });

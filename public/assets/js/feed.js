@@ -1,0 +1,177 @@
+/**
+ * REPLy feed interactions (Member 2).
+ *
+ * - Switches the composer between text and code-snippet modes.
+ * - Wires feed Run/Stop controls to the shared in-browser Runner.
+ *
+ * Code execution stays entirely client-side in the existing sandbox; this
+ * file never renders output with innerHTML.
+ */
+(function () {
+    'use strict';
+
+    var MAX_CODE_BYTES = 20 * 1024;
+    var encoder = new TextEncoder();
+
+    function byteLength(text) {
+        return encoder.encode(String(text)).length;
+    }
+
+    // Composer: text vs code snippet fields, and code byte counter.
+
+    document.querySelectorAll('[data-composer-form]').forEach(function (form) {
+        var body = form.querySelector('[data-composer-body]');
+        var codePanel = form.querySelector('[data-composer-panel="code"]');
+        var codeInput = form.querySelector('[data-composer-code]');
+        var codeSize = form.querySelector('[data-code-size]');
+        var radios = form.querySelectorAll('input[name="post_type"]');
+
+        function currentType() {
+            var checked = form.querySelector('input[name="post_type"]:checked');
+            return checked ? checked.value : 'text';
+        }
+
+        function updateSize() {
+            if (!codeInput || !codeSize) {
+                return;
+            }
+            var bytes = byteLength(codeInput.value);
+            codeSize.textContent = bytes + ' B / 20 KB';
+            codeSize.classList.toggle('text-danger', bytes > MAX_CODE_BYTES);
+        }
+
+        function updateMode() {
+            var codeMode = currentType() === 'code';
+
+            if (codePanel) {
+                codePanel.hidden = !codeMode;
+            }
+            if (body) {
+                body.required = !codeMode;
+                body.placeholder = codeMode
+                    ? 'Explain what your code does (optional)...'
+                    : 'Ask a programming question, share a tip, or start a discussion...';
+            }
+            if (codeInput) {
+                codeInput.required = codeMode;
+            }
+            updateSize();
+        }
+
+        radios.forEach(function (radio) {
+            radio.addEventListener('change', updateMode);
+        });
+        if (codeInput) {
+            codeInput.addEventListener('input', updateSize);
+        }
+
+        updateMode();
+    });
+
+    // Feed code cards: wire Run/Stop to the shared Runner.
+
+    var blocks = Array.prototype.slice.call(document.querySelectorAll('[data-run-code]'));
+    if (blocks.length === 0) {
+        return;
+    }
+
+    var runner = window.Runner;
+
+    function setBusy(busy, activeBlock) {
+        blocks.forEach(function (block) {
+            var runButton = block.querySelector('[data-run-btn]');
+            var stopButton = block.querySelector('[data-run-stop]');
+            if (runButton) {
+                runButton.disabled = busy;
+            }
+            if (stopButton) {
+                stopButton.hidden = !busy || block !== activeBlock;
+            }
+        });
+    }
+
+    if (!runner) {
+        setBusy(false, null);
+        blocks.forEach(function (block) {
+            var runButton = block.querySelector('[data-run-btn]');
+            if (runButton) {
+                runButton.disabled = true;
+                runButton.title = 'Runner is unavailable.';
+            }
+        });
+        return;
+    }
+
+    blocks.forEach(function (block) {
+        var runButton = block.querySelector('[data-run-btn]');
+        var stopButton = block.querySelector('[data-run-stop]');
+        var panel = block.parentNode ? block.parentNode.querySelector('[data-run-panel]') : null;
+        var output = panel ? panel.querySelector('[data-run-output]') : null;
+        var state = panel ? panel.querySelector('[data-run-state]') : null;
+
+        if (!runButton || !panel || !output) {
+            return;
+        }
+
+        var language = block.getAttribute('data-language') || '';
+        var code = block.getAttribute('data-code') || '';
+
+        function setState(label) {
+            if (state) {
+                state.textContent = label;
+            }
+        }
+
+        runButton.addEventListener('click', async function () {
+            if (runner.isRunning()) {
+                return;
+            }
+
+            panel.hidden = false;
+            output.textContent = '';
+            setState('');
+
+            if (byteLength(code) > MAX_CODE_BYTES) {
+                setState('Error');
+                output.textContent = 'Snippet is larger than 20 KB.';
+                return;
+            }
+
+            setBusy(true, block);
+
+            try {
+                await runner.run({
+                    language: language,
+                    code: code,
+                    output: output,
+                    onState: function (next) {
+                        if (next === 'loading') {
+                            setState('Loading engine...');
+                        } else if (next === 'running') {
+                            setState('Running...');
+                        } else if (next === 'timedout') {
+                            setState('Timed out after 5 s');
+                            output.appendChild(document.createTextNode('\n[stopped after 5 s]\n'));
+                        } else if (next === 'stopped') {
+                            setState('Stopped');
+                            output.appendChild(document.createTextNode('\n[stopped]\n'));
+                        } else if (next === 'done') {
+                            setState('Done');
+                        }
+                    },
+                });
+            } catch (error) {
+                output.textContent = String(error && error.message ? error.message : error);
+                setState('Error');
+            } finally {
+                setBusy(false, null);
+            }
+        });
+
+        if (stopButton) {
+            stopButton.addEventListener('click', function () {
+                runner.stop();
+            });
+        }
+    });
+})();

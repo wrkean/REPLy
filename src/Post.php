@@ -14,11 +14,133 @@ final class Post
     /** Sentinel used for guests so viewer joins never match a real user. */
     private const NO_VIEWER_ID = '00000000-0000-0000-0000-000000000000';
 
-    /** Returns the new post id. */
+    /** Languages supported by the shared in-browser runner. */
+    public const LANGUAGES = ['javascript', 'python', 'c', 'php'];
+
+    /** Maximum text body length in characters. */
+    public const MAX_BODY_CHARS = 5000;
+
+    /** Maximum code snippet size in bytes (agreed with the runner module). */
+    public const MAX_CODE_BYTES = 20 * 1024;
+
+    /**
+     * The existing posts schema requires a language on every kind='code' row.
+     * Text-only posts use this placeholder with an empty code value; the UI
+     * recognizes empty code as a text post and never exposes the language.
+     */
+    private const TEXT_POST_LANGUAGE = 'javascript';
+
+    private const UUID_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iD';
+
+    /** @var array<string, string> Validation errors from the last create call. */
+    private static array $errors = [];
+
+    /** @return array<string, string> */
+    public static function errors(): array
+    {
+        return self::$errors;
+    }
+
+    /** Create a text-only post. Returns the new post id, or null with errors(). */
+    public static function createText(string $userId, string $body): ?string
+    {
+        self::$errors = [];
+
+        if (!preg_match(self::UUID_PATTERN, $userId)) {
+            self::$errors['form'] = 'Log in to share a post.';
+            return null;
+        }
+
+        $body = self::normalizeText($body);
+        $bodyError = self::validateBody($body, true);
+        if ($bodyError !== null) {
+            self::$errors['body'] = $bodyError;
+            return null;
+        }
+
+        $stmt = Database::connection()->prepare(
+            "insert into posts (user_id, kind, body, code, language) values (?, 'code', ?, '', ?) returning id"
+        );
+        $stmt->execute([$userId, trim($body), self::TEXT_POST_LANGUAGE]);
+
+        return self::returnedId($stmt);
+    }
+
+    /** Returns the new post id, or null with errors(). */
     public static function createCode(string $userId, string $body, string $code, string $language): ?string
     {
-        // TODO: validate language (javascript|python|c|php), size cap, insert.
+        self::$errors = [];
+
+        if (!preg_match(self::UUID_PATTERN, $userId)) {
+            self::$errors['form'] = 'Log in to share a post.';
+            return null;
+        }
+
+        $body = self::normalizeText($body);
+        $bodyError = self::validateBody($body, false);
+        if ($bodyError !== null) {
+            self::$errors['body'] = $bodyError;
+        }
+
+        $code = self::normalizeLineEndings($code);
+        if (trim($code) === '') {
+            self::$errors['code'] = 'Add a code snippet to post.';
+        } elseif (strlen($code) > self::MAX_CODE_BYTES) {
+            self::$errors['code'] = 'Code must be 20 KB or smaller.';
+        } elseif (str_contains($code, "\0") || !mb_check_encoding($code, 'UTF-8')) {
+            self::$errors['code'] = 'Code contains invalid characters.';
+        }
+
+        if (!in_array($language, self::LANGUAGES, true)) {
+            self::$errors['language'] = 'Choose a supported language.';
+        }
+
+        if (self::$errors !== []) {
+            return null;
+        }
+
+        $stmt = Database::connection()->prepare(
+            "insert into posts (user_id, kind, body, code, language) values (?, 'code', ?, ?, ?) returning id"
+        );
+        $stmt->execute([$userId, trim($body), $code, $language]);
+
+        return self::returnedId($stmt);
+    }
+
+    /** Normalize line endings and trim surrounding whitespace. */
+    private static function normalizeText(string $value): string
+    {
+        return trim(self::normalizeLineEndings($value));
+    }
+
+    private static function normalizeLineEndings(string $value): string
+    {
+        return str_replace(["\r\n", "\r"], "\n", $value);
+    }
+
+    /** Return a validation message for the body, or null when valid. */
+    private static function validateBody(string $body, bool $required): ?string
+    {
+        if (str_contains($body, "\0") || !mb_check_encoding($body, 'UTF-8')) {
+            return 'Post text contains invalid characters.';
+        }
+
+        if ($required && $body === '') {
+            return 'Write something to post.';
+        }
+
+        if (mb_strlen($body, 'UTF-8') > self::MAX_BODY_CHARS) {
+            return 'Keep post text to ' . number_format(self::MAX_BODY_CHARS) . ' characters or fewer.';
+        }
+
         return null;
+    }
+
+    private static function returnedId(\PDOStatement $stmt): ?string
+    {
+        $id = $stmt->fetchColumn();
+
+        return is_string($id) && $id !== '' ? $id : null;
     }
 
     /** @param string[] $tags */
@@ -228,12 +350,15 @@ SQL;
         }
 
         $viewerReaction = $row['viewer_reaction'] ?? null;
+        $kind = ($row['kind'] ?? '') === 'project' ? 'project' : 'code';
+        $code = ($row['code'] ?? null) !== null ? (string) $row['code'] : null;
 
         return [
             'id' => (string) $row['id'],
-            'kind' => ($row['kind'] ?? '') === 'project' ? 'project' : 'code',
+            'kind' => $kind,
+            'is_text' => $kind === 'code' && ($code === null || trim($code) === ''),
             'body' => (string) ($row['body'] ?? ''),
-            'code' => ($row['code'] ?? null) !== null ? (string) $row['code'] : null,
+            'code' => $code,
             'language' => ($row['language'] ?? null) !== null ? (string) $row['language'] : null,
             'title' => ($row['title'] ?? null) !== null ? (string) $row['title'] : null,
             'description' => ($row['description'] ?? null) !== null ? (string) $row['description'] : null,
