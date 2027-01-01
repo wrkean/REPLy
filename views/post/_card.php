@@ -13,9 +13,12 @@
  */
 $postId = (string) ($post['id'] ?? '');
 $returnPath = is_string($returnPath ?? null) && $returnPath !== '' ? $returnPath : '/';
-$kind = ($post['kind'] ?? 'code') === 'project' ? 'project' : 'code';
+$rawKind = (string) ($post['kind'] ?? 'code');
+$kind = $rawKind === 'project' ? 'project' : 'code';
 $rawCode = (string) ($post['code'] ?? '');
-$isText = !empty($post['is_text']) || ($kind === 'code' && trim($rawCode) === '');
+$isText = $rawKind === 'text'
+    || !empty($post['is_text'])
+    || ($kind === 'code' && trim($rawCode) === '');
 $typeClass = $kind === 'project' ? 'project' : ($isText ? 'text' : 'code');
 $typeLabel = $typeClass === 'project' ? 'Project' : ($typeClass === 'text' ? 'Text' : 'Code');
 $author = is_array($post['author'] ?? null) ? $post['author'] : [];

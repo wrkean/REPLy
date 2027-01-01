@@ -30,13 +30,6 @@ final class Post
     public const MAX_PROJECT_TAGS = 5;
     public const MAX_TAG_CHARS = 20;
 
-    /**
-     * The existing posts schema requires a language on every kind='code' row.
-     * Text-only posts use this placeholder with an empty code value; the UI
-     * recognizes empty code as a text post and never exposes the language.
-     */
-    private const TEXT_POST_LANGUAGE = 'javascript';
-
     private const UUID_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iD';
 
     /** @var array<string, string> Validation errors from the last create call. */
@@ -66,9 +59,9 @@ final class Post
         }
 
         $stmt = Database::connection()->prepare(
-            "insert into posts (user_id, kind, body, code, language) values (?, 'code', ?, '', ?) returning id"
+            "insert into posts (user_id, kind, body) values (?, 'text', ?) returning id"
         );
-        $stmt->execute([$userId, trim($body), self::TEXT_POST_LANGUAGE]);
+        $stmt->execute([$userId, trim($body)]);
 
         return self::returnedId($stmt);
     }
@@ -467,13 +460,16 @@ SQL;
         }
 
         $viewerReaction = $row['viewer_reaction'] ?? null;
-        $kind = ($row['kind'] ?? '') === 'project' ? 'project' : 'code';
+        $rawKind = (string) ($row['kind'] ?? 'code');
+        $kind = in_array($rawKind, ['code', 'text', 'project'], true) ? $rawKind : 'code';
         $code = ($row['code'] ?? null) !== null ? (string) $row['code'] : null;
 
         return [
             'id' => (string) $row['id'],
             'kind' => $kind,
-            'is_text' => $kind === 'code' && ($code === null || trim($code) === ''),
+            // Legacy rows stored text posts as kind='code' with empty code.
+            'is_text' => $kind === 'text'
+                || ($kind === 'code' && ($code === null || trim($code) === '')),
             'body' => (string) ($row['body'] ?? ''),
             'code' => $code,
             'language' => ($row['language'] ?? null) !== null ? (string) $row['language'] : null,

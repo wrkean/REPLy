@@ -25,12 +25,12 @@ create unique index if not exists users_username_lower_idx on users (lower(usern
 create unique index if not exists users_email_lower_idx on users (lower(email));
 
 -- ---------------------------------------------------------------------------
--- Posts: runnable code snippets or shared projects
+-- Posts: runnable code snippets, text posts, or shared projects
 -- ---------------------------------------------------------------------------
 create table if not exists posts (
     id          uuid primary key default gen_random_uuid(),
     user_id     uuid not null references users (id) on delete cascade,
-    kind        text not null default 'code' check (kind in ('code', 'project')),
+    kind        text not null default 'code' check (kind in ('code', 'text', 'project')),
     body        text not null default '',
     code        text,
     language    text check (language in ('javascript', 'python', 'c', 'php')),
@@ -41,8 +41,21 @@ create table if not exists posts (
     created_at  timestamptz not null default now(),
     check (
         (kind = 'code' and code is not null and language is not null)
+        or (kind = 'text' and body <> '')
         or (kind = 'project' and title is not null and link is not null)
     )
+);
+
+-- Older databases were created before 'text' was a post kind. Re-running this
+-- file brings their constraints in line with fresh installs.
+alter table posts drop constraint if exists posts_kind_check;
+alter table posts add constraint posts_kind_check
+    check (kind in ('code', 'text', 'project'));
+alter table posts drop constraint if exists posts_check;
+alter table posts add constraint posts_check check (
+    (kind = 'code' and code is not null and language is not null)
+    or (kind = 'text' and body <> '')
+    or (kind = 'project' and title is not null and link is not null)
 );
 
 create index if not exists posts_created_idx on posts (created_at desc);

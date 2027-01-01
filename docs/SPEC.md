@@ -27,7 +27,7 @@ Social app for developers with runnable code in posts and DMs.
 ## Data model (draft)
 
 - `users` – id, username, email, password_hash, bio, avatar_url, created_at
-- `posts` – id, user_id, kind (`code`/`project`), body, code, language (`javascript`/`python`/`c`/`php`), title, description, tags[], link, created_at
+- `posts` – id, user_id, kind (`code`/`text`/`project`), body, code, language (`javascript`/`python`/`c`/`php`), title, description, tags[], link, created_at
 - `comments` – id, post_id, user_id, body, created_at
 - `reactions` – post_id, user_id, emoji; unique per (post, user)
 - `follows` – follower_id, followee_id
